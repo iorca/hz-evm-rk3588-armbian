@@ -1,4 +1,4 @@
-verbosity=7
+verbosity=4
 earlycon=on
 bootlogo=false
 console=serial

@@ -504,7 +504,7 @@
 
 &pcie2x1l1 {
 	pinctrl-names = "default";
-	pinctrl-0 = <&pcie2x1l1_pins>;
+	pinctrl-0 = <&pcie2_1_rst>;
 	reset-gpios = <&gpio4 RK_PA2 GPIO_ACTIVE_HIGH>;
 	status = "okay";
 };
@@ -549,9 +549,14 @@
  *     的 PERST# 脚位/极性是否匹配新底板
  *   - vpcie3v3-supply(=vcc3v3_pcie30) 的 3.3V 是否另有使能 GPIO
  *   - pcie30phy 恢复 status = "okay"（**且不加 data-lanes**）
- *   - 是否需要补 pinctrl-0 = <&pcie3_reset>（官方 EVB 有；本板用 reset-gpios 直连）
+ *   - 是否需要 supports-clkreq（官方 EVB 有，本板未接 CLKREQ#，暂不加）
+ *
+ * pinctrl-0 = <&pcie3_reset> 已按官方 EVB（rk3588-evb1-v10.dts:558-565）补齐：
+ *   reset 脚同时用 pin 组声明成 GPIO，与 pcie2x1l1 的 pcie2_1_rst 同一写法。
  */
 &pcie3x4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pcie3_reset>;
 	reset-gpios = <&gpio4 RK_PB6 GPIO_ACTIVE_HIGH>;
 	vpcie3v3-supply = <&vcc3v3_pcie30>;
 	status = "disabled";
@@ -753,12 +758,36 @@
 
 /* ===== Pin Control ===== */
 
+/* ★ pcie2x1l1 的引脚组：**不再自造**，改用上游 rk3588-base-pinctrl.dtsi 的组。
+ *
+ * 之前这里自造过一个 pcie2x1l1_pins（裸 GPIO4_PA0/PA1，func 4），是错的：
+ *   上游 rk3588-base-pinctrl.dtsi:1741-1758 里，func 4 的
+ *     <4 RK_PA0 4> = pcie30x1m1_1_clkreqn
+ *     <4 RK_PA1 4> = pcie30x1m1_1_waken
+ *   这两根是 **PCIe 3.0 x1** 的 CLKREQ#/WAKE#，不是 PCIe 2.0 x1 的信号。
+ *   自造该组等于把 PCIe3.0 x1 的两根脚抢给 PCIe2.0 x1 用。
+ *
+ * PCIe2.0 x1（pcie2x1l1，走 combphy2_psu PHY）本身不需要额外的 pinctrl 组：
+ *   主线 pcie2x1l1 节点（rk3588-base.dtsi:1926）只有 num-lanes = <1> + phys，
+ *   没有 pcie20x1 那种 CLKREQ#/PERST# 的 pinmux 要求。
+ *   官方 rk3588-evb1-v10.dts:546-552 的写法是：
+ *     pinctrl-0 = <&pcie2_1_rst>, ...;
+ *     reset-gpios = <&gpio4 RK_PA2 GPIO_ACTIVE_HIGH>;
+ *   即 reset 脚同时用 pinctrl 声明成 GPIO（pcie2_1_rst = <4 RK_PA2 RK_FUNC_GPIO>）。
+ *
+ * 所以这里只保留 reset 脚的 pinctrl 声明，删掉错误的 PA0/PA1 组。
+ * 若将来要支持 ASPM/CLKREQ#，再按官方加 pcie20x1m0_clkreqn 等组 + supports-clkreq。
+ */
 &pinctrl {
 	pcie20x1 {
-		pcie2x1l1_pins: pcie2x1l1-pins {
-			rockchip,pins =
-				<4 RK_PA0 4 &pcfg_pull_none>,
-				<4 RK_PA1 4 &pcfg_pull_none>;
+		pcie2_1_rst: pcie2-1-rst {
+			rockchip,pins = <4 RK_PA2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	pcie3 {
+		pcie3_reset: pcie3-reset {
+			rockchip,pins = <4 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
 

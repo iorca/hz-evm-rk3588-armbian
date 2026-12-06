@@ -11,7 +11,14 @@ the image. It does **not** fork or vendor the whole Armbian tree.
 
 ```
 config/boards/hz-evm-rk3588.conf                              # board definition
-config/bootenv/rk35xx.txt                                     # family bootenv override
+config/bootenv/hz-evm-rk3588.txt                               # board-specific bootenv
+                                                              #   (see "Bootenv isolation" below)
+
+ddr/                                                         # board-specific DDR blob
+  rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin
+  ddrbin_param.txt                                           # Rockchip's param file
+  ddrbin_tool.py                                             # Rockchip's official tool
+  ddrbin_tool_user_guide.txt                                  # Rockchip's official doc
 
 patch/kernel/rk35xx-current/
   0000.patching_config.yaml                                   # REQUIRED: tells the framework
@@ -59,6 +66,81 @@ would be undefined and the build would abort. `0001-…-board-target.patch` adds
 Kconfig symbol, the board directory and `include/configs/hz-evm-rk3588.h`
 (following the `rock5b-rk3588` layout). If you bump `BOOTBRANCH` to a newer U-Boot
 tag, this patch may need refreshing.
+
+### DDR frequency (LPDDR4X @ 2133 MHz)
+
+This board carries **LPDDR4X**. Rockchip's `rkbin` DDR blobs encode two frequency
+slots in their filename — `lp4_<f>MHz_lp5_<f>MHz` — where the `lp4` slot is the
+LPDDR4/LPDDR4X frequency and the `lp5` slot is the LPDDR5 one. A single blob
+therefore serves both memory types.
+
+Armbian's default for RK3588 is `rk3588_ddr_lp4_2112MHz_lp5_2400MHz_*.bin`,
+i.e. **LPDDR4X runs at 2112 MHz**. Rockchip's own tool documentation
+(`rkbin tools/ddrbin_tool_user_guide.txt`) states the supported range for RK3588:
+
+```
+| RK3588 | LP4/LP4x [306.5MHz - 2133MHz]; LP5: [400MHz - 2750MHz] |
+```
+
+So 2112 MHz is Rockchip's conservative general-purpose setting, not the ceiling.
+
+**This repo ships a board-specific blob with the LPDDR4X slot raised to the
+official maximum of 2133 MHz**, generated with Rockchip's own `ddrbin_tool.py`.
+The diff against the upstream blob is exactly one parameter:
+
+```
+lp4x_freq=2112  ->  lp4x_freq=2133
+```
+
+Everything else is byte-identical — `channel mask=15`, `first_init_dram_type=8`
+(LPDDR4X), `dfs_disable=0`, `boot_fsp=0`, and all DRAM timings. This was verified
+by reading the blob back with the same official tool:
+
+```bash
+cd ddr
+python3 ddrbin_tool.py rk3588 -g gen_param.txt <blob>
+grep -E "lp4_freq|lp4x_freq|first_init_dram_type" gen_param.txt
+```
+
+To rebuild the blob from scratch:
+
+```bash
+cd ddr
+python3 ddrbin_tool.py rk3588 -g base_param.txt \
+    <upstream-rk3588-ddr-blob>.bin          # export upstream params
+sed -i 's/^lp4x_freq=.*/lp4x_freq=2133/' base_param.txt
+cp <upstream-rk3588-ddr-blob>.bin my.bin
+python3 ddrbin_tool.py rk3588 base_param.txt my.bin
+```
+
+The blob is injected into the build by the CI workflow. Armbian resolves
+`DDR_BLOB` relative to `RKBIN_DIR` (`<armbian-build>/cache/sources/rkbin-tools`),
+so the workflow pre-clones `armbian/rkbin` and copies the blob into `rk35/`.
+
+> ⚠️ **Raising the DDR frequency is a hardware-dependent change.** If the
+> LPDDR4X particles or the board's routing/PCB cannot sustain 2133 MHz, the
+> failure mode is a DDR training failure — the board does not boot at all, with
+> no kernel output. Rockchip ships no ready-made 2133 MHz LPDDR4X blob (the
+> `lp4` slot in `rkbin bin/rk35/` only comes as 1848 or 2112 MHz), which is
+> consistent with 2133 being a per-board tuning value rather than a shipping
+> default. **Always validate on the actual target board before production.**
+
+### Bootenv isolation
+
+This board ships its own `config/bootenv/hz-evm-rk3588.txt` and points
+`BOOTENV_FILE` at it from the `post_family_config` hook.
+
+It deliberately does **not** ship a `config/bootenv/rk35xx.txt`. `rk35xx.txt` is the
+**family-wide** bootenv for `rk3566` / `rk3568` / `rk3576` / `rk3588` alike
+(`rockchip64_common.inc` sets `BOOTENV_FILE='rk35xx.txt'` for those SoCs). Because
+the CI injects this overlay with `cp -r config armbian-build/`, a `rk35xx.txt` here
+would **overwrite** the upstream file for every board built from the same tree — and
+since this one sets `console=serial` while upstream sets `console=both`, the other
+rk35xx boards would silently lose their VGA console.
+
+`BOOTENV_FILE` must be set from the `post_family_config` hook, not from the top of
+the board conf: the family config is sourced *after* the board conf and would
+overwrite it.
 
 ## Build via GitHub Actions
 
@@ -170,9 +252,27 @@ gh release download armbian-rootfs-cache \
   addr from schematics), `sound` + `es8388` codec, `pcf8563` RTC, and `pcie3x4`
   (boot-hang workaround — PERST# polarity / slot wiring still to be confirmed from
   the baseboard schematic).
+- `pcie2x1l1` (PCIe 2.0 x1, PHY = `combphy2_psu`) uses the upstream pin groups
+  `pcie2_1_rst` / `pcie3_reset` and `reset-gpios = <&gpio4 RK_PA2 …>`, matching
+  upstream `rk3588-evb1-v10.dts`. An earlier version of this DTS defined its own
+  `pcie2x1l1_pins` on GPIO4_PA0/PA1 — those two pins are `pcie30x1m1_1_clkreqn` /
+  `pcie30x1m1_1_waken` (PCIe **3.0** x1 signals) in
+  `rk3588-base-pinctrl.dtsi`, so the hand-written group was claiming PCIe3.0 x1
+  pins for PCIe2.0 x1. Do not reintroduce it; PCIe 2.0 x1 needs no extra pinctrl
+  beyond the reset pin.
+- CPU/NPU rails are on two I2C bucks: `rk8602` (i2c0 @0x42 → `vdd_cpu_big0_s0`),
+  `rk8603` (i2c0 @0x43 → `vdd_cpu_big1_s0`) and `rk8602` (i2c1 @0x42 →
+  `vdd_npu_s0`). Mainline 6.18 has **no** `rockchip,rk8603` binding, but
+  `drivers/regulator/fan53555.c` matches `rockchip,rk8602`, so the rk8603 node
+  declares `"rockchip,rk8603", "rockchip,rk8602"` and falls back to the rk8602
+  driver. `fcs,suspend-voltage-selector` is a mainline property
+  (`fcs,fan53555.yaml`), not a vendor-only one.
 - The **U-Boot DTS is deliberately minimal** and separate from the kernel DTS.
   Mainline U-Boot ships a trimmed rk3588 dtsi that lacks most kernel-only nodes
   (vop/gpu/tsadc/hdmi_receiver/…), so anything referenced there must exist in the
   U-Boot tree. GMAC is left out of U-Boot for now.
+- `combphy2_psu` is a **shared** PHY (PCIe2 x1 / USB3 `usb_host2_xhci` / SATA).
+  It is `okay` in the kernel DTS (drives `pcie2x1l1`) but `disabled` in the U-Boot
+  DTS, where none of its three consumers is enabled.
 - Mainline `current` (6.18) has **no** NPU / MPP / ISP / RGA. Those need a separate
   vendor-kernel port; see the `BRANCH=vendor` note above.

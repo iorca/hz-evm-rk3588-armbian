@@ -117,14 +117,26 @@
 };
 
 /*
- * --- PCIe: off in U-Boot, matching the kernel DTS ---
+ * --- PCIe / combphy: off in U-Boot ---
  *
  * The kernel tree disables pcie3x4 (boot-hang workaround) and pcie30phy.
  * Leaving it on here served no purpose: bootdev-order is mmc-only, and
  * an unused controller can still run link training / consume 3v3.
- * combphy2_psu is the PHY for pcie2x1l1, which is not enabled in U-Boot
- * either, so it goes down with it. Re-enable together if NVMe boot is
- * ever needed (and only after the baseboard PERST#/supply wiring is confirmed).
+ *
+ * combphy2_psu is a *shared* PHY: it is referenced by pcie2x1l1 (PCIE),
+ * usb_host2_xhci (USB3) and sata (SATA) in the upstream tree
+ * (u-boot dts/upstream/src/arm64/rockchip/rk3588-base.dtsi:3294).
+ * It stays disabled here because NONE of its consumers is enabled in this
+ * board's U-Boot DTS:
+ *   - pcie2x1l1 is not enabled in U-Boot (the board boots from SD/eMMC),
+ *   - usb_host2_xhci is not enabled (only usb_host0_xhci, the rockusb gadget
+ *     path, is),
+ *   - sata is not enabled.
+ * Note this differs from the kernel DTS, where combphy2_psu is "okay" and
+ * drives pcie2x1l1 - that only affects the kernel, not U-Boot.
+ *
+ * Re-enable together if NVMe boot is ever needed (and only after the
+ * baseboard PERST#/supply wiring is confirmed).
  */
 &pcie3x4 {
 	status = "disabled";

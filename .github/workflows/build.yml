@@ -21,6 +21,7 @@ on:
     paths:
       - "config/**"
       - "patch/**"
+      - "ddr/**"
       - ".github/workflows/**"
 
 env:
@@ -68,6 +69,59 @@ jobs:
           # Our config/ and patch/ overlay on top of armbian/build.
           cp -r config armbian-build/
           cp -r patch armbian-build/
+
+      - name: Inject board-specific DDR blob (LPDDR4X @ 2133MHz)
+        run: |
+          # Armbian resolves DDR_BLOB relative to RKBIN_DIR
+          # (=<armbian-build>/cache/sources/rkbin-tools), and rkbin is fetched
+          # by the framework's rkbin-tools extension during compile.sh.
+          #
+          # We pre-clone rkbin here and drop our board-specific DDR bin into
+          # rk35/. The subtlety is that the framework's fetch_from_repo()
+          # runs, on this directory:
+          #     git fetch ... && git checkout -f FETCH_HEAD && git clean -q -d -f
+          # An untracked file IS removed by that clean (verified against
+          # armbian/rkbin: `git clean -n -d -f` lists it), and a file tracked
+          # in a local commit is lost by `git checkout -f FETCH_HEAD`.
+          # What survives both is a file matched by .git/info/exclude:
+          #   - it is local-only, so `git checkout -f` never reverts it,
+          #   - `git clean -d -f` (without -x) skips ignored files.
+          set -euo pipefail
+          RKBIN_DIR="armbian-build/cache/sources/rkbin-tools"
+          DDR_BIN="rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin"
+
+          mkdir -p "${RKBIN_DIR}"
+          git clone --depth 1 https://github.com/armbian/rkbin.git "${RKBIN_DIR}"
+          mkdir -p "${RKBIN_DIR}/rk35"
+          cp "ddr/${DDR_BIN}" "${RKBIN_DIR}/rk35/"
+
+          # Keep it out of `git clean`'s way. .git/info/exclude is local-only.
+          echo "rk35/*lp4x2133*.bin" >> "${RKBIN_DIR}/.git/info/exclude"
+
+          echo "--- injected DDR blob ---"
+          ls -l "${RKBIN_DIR}/rk35/${DDR_BIN}"
+          sha256sum "${RKBIN_DIR}/rk35/${DDR_BIN}"
+          # Prove the framework's clean sequence will not remove it:
+          git -C "${RKBIN_DIR}" clean -n -d -f | grep -q "${DDR_BIN}" && {
+            echo "::error::DDR blob would be removed by git clean"; exit 1; }
+          echo "OK: blob is protected from 'git clean -d -f'"
+
+      - name: Verify DDR blob parameters
+        run: |
+          # Read the blob back with Rockchip's own tool and assert the
+          # LPDDR4X frequency is what we intended. This catches a corrupted
+          # or accidentally-replaced blob before a 6-hour build.
+          set -euo pipefail
+          cd ddr
+          python3 ddrbin_tool.py rk3588 -g /tmp/verify_param.txt \
+            rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin
+          echo "--- DDR blob parameters ---"
+          grep -E "lp4_freq|lp4x_freq|lp5_freq|first_init_dram_type|channel mask" /tmp/verify_param.txt
+          grep -qx "lp4x_freq=2133" /tmp/verify_param.txt || {
+            echo "::error::lp4x_freq is not 2133"; exit 1; }
+          grep -qx "first_init_dram_type=8" /tmp/verify_param.txt || {
+            echo "::error::first_init_dram_type is not 8 (LPDDR4X)"; exit 1; }
+          echo "OK: LPDDR4X @ 2133MHz confirmed"
 
       - name: Fetch prebuilt rootfs cache
         continue-on-error: true
