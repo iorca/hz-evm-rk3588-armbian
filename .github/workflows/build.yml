@@ -162,8 +162,14 @@ jobs:
           find armbian-build/patch/kernel -type f || true
           echo "--- u-boot overlay ---"
           find armbian-build/patch/u-boot -type f || true
-          echo "--- bootenv ---"
-          cat armbian-build/config/bootenv/rk35xx.txt || true
+          echo "--- bootenv (board-specific) ---"
+          cat armbian-build/config/bootenv/hz-evm-rk3588.txt || true
+          echo "--- DDR blob actually staged for u-boot ---"
+          DDR_BIN="rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin"
+          RKBIN_DIR="armbian-build/cache/sources/rkbin-tools"
+          ls -l "${RKBIN_DIR}/rk35/${DDR_BIN}" || true
+          # The board conf must point at exactly this blob
+          grep -E '^DDR_BLOB=' armbian-build/config/boards/hz-evm-rk3588.conf || true
 
       - name: Build image
         working-directory: armbian-build
