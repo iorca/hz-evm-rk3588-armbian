@@ -22,7 +22,9 @@
 
 	bootstd {
 		compatible = "u-boot,boot-std";
-		bootdev-order = "mmc1", "mmc0", "usb0";
+		/* mmc1=eMMC, mmc0=SD. USB host is off in U-Boot (only rockusb gadget
+		 * remains), so do not list usb0 here - it would never yield a device. */
+		bootdev-order = "mmc1", "mmc0";
 	};
 };
 

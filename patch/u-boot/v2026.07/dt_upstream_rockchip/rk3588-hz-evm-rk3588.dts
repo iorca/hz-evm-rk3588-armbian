@@ -95,7 +95,15 @@
  * is not needed for bring-up. Add it later if TFTP boot is required.
  */
 
-/* --- USB --- */
+/*
+ * --- USB: only the rockusb gadget path stays enabled ---
+ *
+ * u2phy0 / u2phy0_otg / usb_host0_xhci are kept for RKDevTool flashing
+ * (CONFIG_CMD_ROCKUSB + CONFIG_USB_FUNCTION_ROCKUSB in the defconfig).
+ * Everything else is left alone: this board boots from SD/eMMC, and U-Boot
+ * does not need USB host for bring-up. Enabling unused controllers only
+ * adds probe time and platform noise.
+ */
 &u2phy0 {
 	status = "okay";
 };
@@ -104,53 +112,24 @@
 	status = "okay";
 };
 
-&u2phy2 {
-	status = "okay";
-};
-
-&u2phy2_host {
-	status = "okay";
-};
-
-&u2phy3 {
-	status = "okay";
-};
-
-&u2phy3_host {
-	status = "okay";
-};
-
-&usb_host0_ehci {
-	status = "okay";
-};
-
-&usb_host0_ohci {
-	status = "okay";
-};
-
 &usb_host0_xhci {
 	status = "okay";
 };
 
-&usb_host1_ehci {
-	status = "okay";
-};
-
-&usb_host1_ohci {
-	status = "okay";
-};
-
-&usb_host1_xhci {
-	status = "okay";
-};
-
-/* --- PCIe 3.0 x4 slot --- */
+/*
+ * --- PCIe: off in U-Boot, matching the kernel DTS ---
+ *
+ * The kernel tree disables pcie3x4 (boot-hang workaround) and pcie30phy.
+ * Leaving it on here served no purpose: bootdev-order is mmc-only, and
+ * an unused controller can still run link training / consume 3v3.
+ * combphy2_psu is the PHY for pcie2x1l1, which is not enabled in U-Boot
+ * either, so it goes down with it. Re-enable together if NVMe boot is
+ * ever needed (and only after the baseboard PERST#/supply wiring is confirmed).
+ */
 &pcie3x4 {
-	reset-gpios = <&gpio4 RK_PB6 GPIO_ACTIVE_HIGH>;
-	vpcie3v3-supply = <&vcc3v3_sys>;
-	status = "okay";
+	status = "disabled";
 };
 
 &combphy2_psu {
-	status = "okay";
+	status = "disabled";
 };
