@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * HZ-EVM-RK3588 (合众恒跃) board pin control
+ *
+ * Only the pin groups this board defines itself live here. Everything else
+ * comes from the SoC pin groups in rk3588-base-pinctrl.dtsi.
+ *
+ * Note that the RK806 DVS pins are defined inside the PMIC node (they are
+ * not regular pinctrl groups but named pins of the gpio-controller), so
+ * they stay in the pmic dtsi.
+ */
+
+&pinctrl {
+	/* PERST# for PCIe 2.0 x1 (pcie2x1l1). Same GPIO as the reset-gpios
+	 * property on the controller itself, declared as GPIO here so the pin
+	 * is muxed away from its reset default. Matches the upstream
+	 * rk3588-evb1-v10.dts approach.
+	 */
+	pcie20x1 {
+		pcie2_1_rst: pcie2-1-rst {
+			rockchip,pins = <4 RK_PA2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	/* PERST# for PCIe 3.0 x4 (pcie3x4) */
+	pcie3 {
+		pcie3_reset: pcie3-reset {
+			rockchip,pins = <4 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	/* 5 V detection for the HDMI RX port. Upstream boards name this
+	 * "hdmirx_hpd"; the same GPIO1_PD5 + GPIO_ACTIVE_LOW pairing is used
+	 * by rk3588-nanopc-t6.dtsi.
+	 */
+	hdmirx {
+		hdmirx_hpd: hdmirx-5v-detection {
+			rockchip,pins = <1 RK_PD5 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	/* Headphone jack detect */
+	headphone {
+		hp_det: hp-det {
+			rockchip,pins = <0 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
