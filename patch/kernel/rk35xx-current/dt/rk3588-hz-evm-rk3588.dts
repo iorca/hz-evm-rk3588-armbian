@@ -9,7 +9,10 @@
  *
  * Cameras (i2c4 + 4xIMX415 + rkcif/rkisp) omitted — mainline has no
  * rockchip-private rkcif/rkisp nodes; per board owner's request.
- * MIPI DSI panels not included either.
+ * MIPI DSI panels not included either. The MIPI CSI supply and the two
+ * DSI-backlight PWMs are present but disabled: no consumer is wired up,
+ * so leaving them on only drives GPIOs and burns power. Re-enable them
+ * together with the panel/camera nodes if MIPI is brought back.
  */
 
 /dts-v1/;
@@ -127,9 +130,12 @@
 		regulator-max-microvolt = <3300000>;
 	};
 
-	/* MIPI CSI 2v8 (kept for hw, cameras themselves omitted) */
+	/* MIPI CSI 2v8 — OFF: no camera consumer in this build.
+	 * When MIPI cameras come back, set status = "okay" here together
+	 * with the camera nodes and re-check GPIO2_PC4 against the schematic. */
 	vcc2v8_mipicsi: vcc2v8-mipics0-regulator {
 		compatible = "regulator-fixed";
+		status = "disabled";
 		enable-active-high;
 		regulator-always-on;
 		gpio = <&gpio2 RK_PC4 GPIO_ACTIVE_HIGH>;
@@ -732,16 +738,17 @@
 /* ===== Watchdog ===== */
 &wdt { status = "okay"; };
 
-/* ===== PWM (dsi0/dsi1 backlight, kept for hw) ===== */
+/* ===== PWM (dsi0/dsi1 backlight) — OFF, no panel consumer in this build.
+ * Re-enable together with the MIPI panel nodes when a DSI screen is used. */
 &pwm0 {
 	pinctrl-0 = <&pwm0m2_pins>;
 	pinctrl-names = "active";
-	status = "okay";
+	status = "disabled";
 };
 &pwm11 {
 	pinctrl-0 = <&pwm11m2_pins>;
 	pinctrl-names = "active";
-	status = "okay";
+	status = "disabled";
 };
 
 /* ===== Pin Control ===== */
