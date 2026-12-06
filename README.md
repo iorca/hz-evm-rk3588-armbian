@@ -21,10 +21,9 @@ patch/kernel/rk35xx-current/
   dt/rk3588-hz-evm-rk3588.dts                                 # full Linux device tree
 
 patch/u-boot/v2026.07/
-  0000.patching_config.yaml                                   # REQUIRED: maps defconfig/,
-                                                              #   dt_uboot/ and
-                                                              #   dt_upstream_rockchip/
-                                                              #   onto the u-boot source tree
+  # No 0000.patching_config.yaml here on purpose.
+  # armbian/build already ships the v2026.07 manifest; a local copy would
+  # shadow it and drop the dt_upstream_amlogic mapping (see commit 67a14ad).
   0001-add-hz-evm-rk3588-board-target.patch                   # adds TARGET_HZ_EVM_RK3588:
                                                               #   mach-rockchip/rk3588/Kconfig,
                                                               #   board/hezuo/hz-evm-rk3588/*,
@@ -40,13 +39,18 @@ The rootfs cache used by the build is produced by a separate repo
 ([`iorca/Armbian-rootfs-dev`](https://github.com/iorca/Armbian-rootfs-dev)) — see
 "Rootfs cache reuse" below.
 
-### Why the `0000.patching_config.yaml` files are mandatory
+### Why the kernel-side `0000.patching_config.yaml` is mandatory
 
 Armbian's current patch engine reads a per-directory manifest. Without it, files
-dropped into `defconfig/`, `dt/`, `dt_uboot/` or `dt_upstream_rockchip/` are
-**silently ignored** — the build then fails much later (or ships an image without
-your board DTS). The kernel-side manifest uses `dts-directories` +
-`auto-patch-dt-makefile`; the u-boot-side one uses `overlay-directories`.
+dropped into `dt/` are **silently ignored** — the build then fails much later (or
+ships an image without your board DTS).
+`patch/kernel/rk35xx-current/0000.patching_config.yaml` uses `dts-directories` +
+`auto-patch-dt-makefile` to copy the DTS and patch the Makefile in the kernel tree.
+
+For U-Boot, **do not add a manifest**. `armbian/build` already ships one for
+`v2026.07` that maps `defconfig/`, `dt_uboot/` and `dt_upstream_rockchip/` onto
+the U-Boot source tree. A local copy shadows it — ours previously dropped the
+`dt_upstream_amlogic` mapping and was removed in commit `67a14ad`.
 
 ### Why U-Boot needs a patch (not just a defconfig)
 
@@ -148,6 +152,11 @@ gh release download armbian-rootfs-cache \
 
 ## Notes / status
 
+- Only `BRANCH=current` (mainline 6.18) is supported. `BRANCH=vendor` deliberately
+  fails fast: this overlay has no BSP-6.1 board DTS, and the vendor family patch dir
+  (`rk35xx-vendor-6.1`) does not contain one, while `BOOT_FDT_FILE` hardcodes
+  `rockchip/rk3588-hz-evm-rk3588.dtb`. Adding vendor support needs a separate
+  BSP-6.1 DTS plus its own `KERNELPATCHDIR`; it is not a flag flip.
 - SoC is treated as a **full RK3588** (conservative). `rk3588.dtsi` is included, **not**
   `rk3588j.dtsi` (the `-j` variant would only downclock the OPPs).
 - Boot chain: `BOOT_SCENARIO="binman"` — DDR/BL31 come from `rkbin` blobs, U-Boot
@@ -165,5 +174,5 @@ gh release download armbian-rootfs-cache \
   Mainline U-Boot ships a trimmed rk3588 dtsi that lacks most kernel-only nodes
   (vop/gpu/tsadc/hdmi_receiver/…), so anything referenced there must exist in the
   U-Boot tree. GMAC is left out of U-Boot for now.
-- Mainline `current` (6.18) has **no** NPU / MPP / ISP / RGA; switch `BRANCH=vendor`
-  if those are required.
+- Mainline `current` (6.18) has **no** NPU / MPP / ISP / RGA. Those need a separate
+  vendor-kernel port; see the `BRANCH=vendor` note above.
