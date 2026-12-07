@@ -275,7 +275,7 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 
 ---
 
-## 9. BSP → mainline 完整对照（2026-12-07）
+## 10. BSP → mainline 完整对照（2026-12-07）
 
 逐项核对 `docs/bsp-dts/HZ-EVM-RK3588.dtsi`（1629 行）与 mainline DTS 的差异：
 
@@ -311,3 +311,51 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 | `vcc_3v3_sd_s0` 空节点 | mainline sdmmc 用 RK806 的 `vcc_3v3_s3`，等价 |
 | sdio 节点 | BSP 的 `sdiom0_pins` label 在 mainline pinctrl 不存在，加了编译不过 |
 | can0/can1 节点 | netlist 证实 CAN0/CAN1 都上板（CAN0/1_TX/RX + CANH/CANL），但 mainline 的 `can0`/`can1` label 与 `rockchip,rk3588-canfd` binding 未经编译验证，贸然加会 "Label not found" —— 注释已更新，留待 CAN bring-up 时用上游 binding + can0m0_pins/can1m1_pins 加回 |
+
+---
+
+## 11. 最终工作总结（2026-12-07）
+
+### 仓库状态
+
+- **main HEAD**: `56bbcf5`，28 个提交，工作区干净
+- **CI 全绿**: DTS lint（static）+ Build Armbian（真实 dtc 编译 + 内核 + 镜像打包，1h8m46s）
+- **产物**: `Armbian-unofficial_26.11.0-trunk_Hz-evm-rk3588_noble_current_6.18.67.img.xz`（617MB，SHA256 已生成）
+
+### 三层验证
+
+| 层 | 状态 |
+|---|---|
+| DTS 代码（BSP 对照 + 原理图核对 + 补齐） | ✓ |
+| 真实 dtc 编译（CI 内核树） | ✓ |
+| 完整镜像构建 | ✓ |
+| 目标硬件 bring-up | 未验证（需物理板） |
+
+### 本轮（原理图核对）解决的问题
+
+| 项 | 核对结论 |
+|---|---|
+| GPIO4_PA2 | 评估板上 PCIE_PWREN_H 与 4G_DISABLE_L 是两个独立 net —— mainline 写法正确 |
+| es8388 地址 | ADDR 脚 1.8V 上拉 → 0x11，DTS 正确 |
+| PHY 地址 | strap 电阻实测 PHY0=1 / PHY1=3，DTS 正确（芯片 YT8531H） |
+| pcf8563 | I2C6，固定 0x51，正确 |
+| hub 复位 | GPIO3_PC5（与 BSP 一致），RESET# 链核实 |
+| hp-det | 补全 multicodecs-card + GPIO + SARADC 双检测（原 simple-audio-card 无法表达） |
+| 4G 禁用 | 新增 vcc3v3_4g_disable（GPIO1_PB0） |
+
+### 教训
+
+1. **自写 linter 不能替代真实 dtc**：CI 抓到 "Properties must precede subnodes" 语法错误，
+   自写 linter 只做 label 解析抓不到。DTS 改动必须等 CI dtb 步过才算数。
+2. **compatible 不是万能开关**：PHY 驱动按芯片 PHY ID 匹配，与节点 compatible 无关；
+   双厂商 compatible 列表是无效噪音。
+3. **"实测"记录要有日志佐证**：gmac1/es8388/pcf8563 的"实测失败"出处是 review-log
+   文字记录，无 boot log 佐证——已降级为"仅记录，后续测试触发再查"。
+
+### 遗留（纯硬件，CI 替代不了）
+
+- gmac1 PHY 无应答（地址已对，bring-up 问题）
+- es8388 / pcf8563 I2C 失败（地址都对，硬件层）
+- DDR 2133MHz 实测
+- hdmiin-sound 的 `rockchip,hdmi` binding 需 mainline 核实（节点已加，disabled）
+- can0/can1 上板但 mainline label 未验证（网表证实 CAN0/CAN1 都接了）
