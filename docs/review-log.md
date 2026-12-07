@@ -359,3 +359,27 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 - DDR 2133MHz 实测
 - hdmiin-sound 的 `rockchip,hdmi` binding 需 mainline 核实（节点已加，disabled）
 - can0/can1 上板但 mainline label 未验证（网表证实 CAN0/CAN1 都接了）
+
+---
+
+## 12. 厂商系统启动日志实测证据（2026-12-07）
+
+主人提供的 eMMC 厂商系统（kernel 6.1.99 / Ubuntu 22.04.5）启动日志，
+为第 8/11 节的三个"仅记录"项补上**真实日志佐证**（此前只有文字记录）：
+
+| 项 | 日志证据 | 定性 |
+|---|---|---|
+| gmac1 PHY 无应答 | `mdio_bus stmmac-1: MDIO device at address 3 is missing` | MDIO 扫到 addr 3 无应答；DTS reg=<3> 与 strap 一致，硬件不响应 |
+| pcf8563 probe 失败 | `rtc-pcf8563 6-0051: write_block_data: err=-6` → `probe failed with error -5` | I2C6 @0x51 写失败，芯片不 ACK |
+| es8388 I2C 失败 | `ES8323 7-0011: i2c recv Failed` | I2C7 @0x11 读失败，codec 不应答 |
+
+**关键**：这是厂商 6.1.99 内核的日志——同样的硬件在厂商内核上也失败，
+三项确认是纯硬件 bring-up 问题，与 mainline DTS 无关。
+
+其他发现：
+- `pca954x 4-0070: probe failed` —— 摄像头 I2C mux (TCA9543A) 无应答
+- `phy-fd5d4000.syscon:usb2-phy@4000.3: illegal mode` —— u2phy3 模式告警
+- HDMI DDC `i2c read time out` 刷屏 —— 两 HDMI 口无显示器，噪音
+- eMMC 健康：HS400 正常，C9C761 116GiB（美光），root mmcblk0p8 正常挂载
+- hdmirx (fdee0000) probe ok，hdmiin-sound 声卡 card0 注册成功（厂商 binding 工作）
+- ALSA 列表只有 hdmiin/hdmi0/hdmi1 —— es8388 声卡因 I2C 失败不在列
