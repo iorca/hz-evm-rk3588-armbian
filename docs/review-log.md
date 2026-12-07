@@ -241,9 +241,9 @@ README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
 |---|---|---|
 | ~~avdd_0v75_s0 电压~~ | **已解除**：BSP `rk3588-rk806-single.dtsi:363-372` 也是 837500，与 mainline 一致。README 的 "vendor BSP 值" 表述准确 | 已核对 BSP 原件 |
 | pcie3x4 启用 | BSP 同样 `status="disabled"` + GPIO4_PB6 ACTIVE_HIGH，与 mainline 逐字一致 | 需底板原理图 |
-| gmac1 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为实测 PHY 无应答（-ENODEV, MDIO addr 3 missing）——有实测依据，保留 | 需硬件排查 PHY |
-| es8388 / sound 启用 | **BSP 是 `status="okay"`**（用 rockchip,multicodecs-card），mainline 关闭是因为 codec I2C 读不到——bring-up 规避，非 vendor 决定 | 需硬件排查 codec |
-| pcf8563 RTC 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 probe write error | 需硬件排查 |
+| gmac1 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 PHY 无应答（-ENODEV, MDIO addr 3 missing）。**仅记录**：地址已与原理图 strap 核对一致（PHY1=3, YT8531H），不再作为待办反复提醒；后续测试若再现无应答再排查 bring-up 并重开 | 后续测试触发再查 |
+| es8388 / sound 启用 | **BSP 是 `status="okay"`**（用 rockchip,multicodecs-card），mainline 关闭是因为 codec I2C 读不到。**仅记录**：地址 0x11 已与原理图核对一致，不再作为待办反复提醒；后续测试若再现读不到再排查 bring-up 并重开 | 后续测试触发再查 |
+| pcf8563 RTC 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 probe write error。**仅记录**：I2C6/地址 0x51 已核对一致，不再作为待办反复提醒；后续测试若再现 write error 再排查并重开 | 后续测试触发再查 |
 | 2133MHz DDR 实测 | 颗粒/PCB 能否扛住 | 需目标硬件 |
 | vcc_usbhub_rst 接线 | **新发现**：BSP 里 GPIO4_PA2 还是 4G 模块复位（`vcc_4g_rst`），mainline 里是 PCIe2.0 x1 PERST#（`pcie2_1_rst`）。同一根脚两种用途，**必须靠原理图定** | 需底板原理图 |
 | hp_det 极性 | **BSP `hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>`**，mainline 的 `hp_det` pin 组无极性覆盖 | 需原理图确认耳机检测极性 |

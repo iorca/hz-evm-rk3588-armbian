@@ -295,10 +295,12 @@ dtc** — `build.yml` runs the real compiler during the kernel build.
   **Unverified against this board's schematic** — confirm the AVDD rail voltage
   before production. If the rail should be 750 mV, change both min/max to
   `<750000>` in `rk3588-hz-evm-rk3588-pmic.dtsi`.
-- Peripherals disabled on this conservative bring-up: `gmac1` (2nd GbE, pending PHY
-  addr from schematics), `sound` + `es8388` codec, `pcf8563` RTC, and `pcie3x4`
-  (boot-hang workaround — PERST# polarity / slot wiring still to be confirmed from
-  the baseboard schematic).
+- Peripherals disabled on this conservative bring-up (record-only, re-enable only
+  if the problem reappears in testing): `gmac1` (PHY addr 3 confirmed against the
+  schematic strap; bring-up failure is not an address issue), `sound` +
+  `es8388` codec (addr 0x11 confirmed), `pcf8563` RTC (I2C6, addr 0x51 confirmed),
+  and `pcie3x4` (PERST# polarity confirmed against the schematic;
+  `PCIE30X4_RST` net exists, GPIO4_PB6 ACTIVE_HIGH matches the BSP).
 - `pcie2x1l1` (PCIe 2.0 x1, PHY = `combphy2_psu`) uses the upstream pin groups
   `pcie2_1_rst` / `pcie3_reset` and `reset-gpios = <&gpio4 RK_PA2 …>`, matching
   upstream `rk3588-evb1-v10.dts`. An earlier version of this DTS defined its own

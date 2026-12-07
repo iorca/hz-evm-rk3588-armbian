@@ -163,6 +163,15 @@
 };
 
 &mdio0 {
+	/* Pin-compatibility design note: RTL8211F and YT8531H are
+	 * pin-to-pin compatible gigabit PHYs (same footprint, same strap
+	 * behavior), but they are NOT the same family - different register
+	 * maps, different PHY IDs. This board ships the YT8531H.
+	 * The PHY driver is matched by the PHY ID read from the silicon
+	 * (motorcomm.c for YT8531), not by the compatible string below,
+	 * so no vendor string is listed here - swapping the chip needs no
+	 * DTS change, only the driver table does the matching.
+	 */
 	rgmii_phy0: ethernet-phy@1 {
 		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x1>;
@@ -170,7 +179,9 @@
 };
 
 &mdio1 {
-	/* reg = <3> matches the schematic strap (PHYAD0=1, PHYAD1=1, PHYAD2=0). */
+	/* reg = <3> matches the schematic strap (PHYAD0=1, PHYAD1=1, PHYAD2=0).
+	 * Same RTL8211F/YT8531H pin-compatibility note as rgmii_phy0 above.
+	 */
 	rgmii_phy1: ethernet-phy@3 {
 		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x3>;
