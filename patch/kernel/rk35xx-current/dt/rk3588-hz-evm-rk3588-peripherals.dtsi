@@ -140,7 +140,11 @@
 		     &gmac1_rgmii_clk &gmac1_rgmii_bus>;
 	tx_delay = <0x43>;
 	phy-handle = <&rgmii_phy1>;
-	/* Disabled: PHY does not answer (-ENODEV, MDIO address 3 missing). */
+	/* Address 3 confirmed by schematic strap resistors (2026-12-07):
+	 * PHYAD0->VCCIO(high), PHYAD1->VCCIO(high), PHYAD2->GND.
+	 * PHY chip is YT8531H. The "PHY no answer" bring-up failure is not
+	 * an address issue - keep disabled until hardware is sorted out.
+	 */
 	status = "disabled";
 };
 
@@ -152,6 +156,7 @@
 };
 
 &mdio1 {
+	/* reg = <3> matches the schematic strap (PHYAD0=1, PHYAD1=1, PHYAD2=0). */
 	rgmii_phy1: ethernet-phy@3 {
 		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x3>;

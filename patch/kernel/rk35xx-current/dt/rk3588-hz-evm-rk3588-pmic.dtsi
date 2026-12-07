@@ -95,7 +95,11 @@
 		vin-supply = <&vcc5v0_sys>;
 	};
 
-	/* USB hub (GL852G) reset.
+	/* USB hub reset. The eval board actually uses a GLI8024-48 hub
+	 * (RESET# net = USB_HUB_RESET exists on the board); whether that net is
+	 * GPIO-driven could not be confirmed from the netlist. If the schematic
+	 * shows RESET# is not GPIO-controlled, drop the gpio property and make
+	 * this a plain pull-up fixed regulator.
 	 * Carried over from the BSP dts; no consumer node references it yet.
 	 * If the hub ever fails to come out of reset, this is the rail/GPIO
 	 * to wire to the hub node - do not silently delete it.

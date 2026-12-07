@@ -41,7 +41,13 @@
 
 	/* Headphone jack detect */
 	headphone {
-		hp_det: hp-det {
+		/* Headphone detect on GPIO0_PD3. The BSP dts says
+	 * hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>; this group has no
+	 * polarity override. The board also wires SARADC_VIN3_HP_HOOK (ADC
+	 * based detection, what the BSP actually uses). Confirm which one the
+	 * jack switch drives before relying on either.
+	 */
+	hp_det: hp-det {
 			rockchip,pins = <0 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
