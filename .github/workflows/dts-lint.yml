@@ -1,0 +1,44 @@
+name: DTS lint (static)
+
+# Fast static checking of the board device trees. Complements build.yml,
+# which runs the real dtc during the kernel build but takes ~1.5h.
+# This one finishes in seconds and needs no kernel tree.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "patch/kernel/**/dt/**"
+      - "tools/**"
+      - ".github/workflows/dts-lint.yml"
+  pull_request:
+    paths:
+      - "patch/kernel/**/dt/**"
+      - "tools/**"
+      - ".github/workflows/dts-lint.yml"
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get upstream reference set
+        run: |
+          # Cache under the runner workspace so a second invocation reuses it.
+          python3 tools/dts_lint.py \
+            patch/kernel/rk35xx-current/dt/rk3588-hz-evm-rk3588.dts \
+            --ref .dts-ref --fetch-ref
+
+      - name: Lint the kernel device tree
+        run: |
+          set -euo pipefail
+          # Only the kernel tree is checked here. The U-Boot tree uses a
+          # different (trimmed) rk3588.dtsi from u-boot/dts/upstream, which
+          # needs a separate reference set; build.yml compiles it with the
+          # real dtc anyway.
+          python3 tools/dts_lint.py \
+            patch/kernel/rk35xx-current/dt/rk3588-hz-evm-rk3588.dts \
+            --ref .dts-ref
+          echo "::notice::Kernel device tree passes static checking"
