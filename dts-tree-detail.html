@@ -1,0 +1,526 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>DTS 完整结构树</title>
+<style>
+body{background:#fff;color:#1a1a1a;font-family:-apple-system,"Segoe UI",sans-serif;margin:20px;font-size:13px}
+h1{font-size:19px;margin:0 0 4px}
+.sub{color:#666;font-size:12px;margin-bottom:16px}
+.file{border-left:4px solid #999;margin:0 0 12px;padding:0 0 0 12px}
+.ftitle{font-weight:700;font-size:15px;cursor:pointer;padding:5px 0;user-select:none}
+.badge{font-weight:400;font-size:11px;color:#888;background:#f2f2f2;padding:2px 7px;border-radius:10px;margin-left:8px}
+.fbody{padding-left:14px}
+.inc{font-size:12px;color:#555;background:#f7f7f7;padding:5px 9px;border-radius:4px;margin:4px 0 9px}
+.node{margin:2px 0}
+.ntitle{cursor:pointer;padding:3px 0;user-select:none;color:#333}
+.ntitle:hover{background:#fafafa}
+.nh{font-family:ui-monospace,Consolas,monospace;font-weight:600;color:#2c3e50}
+.cnt{font-size:11px;color:#999;margin-left:9px}
+.nbody{padding-left:20px;border-left:1px dashed #ddd;margin-left:5px}
+.prop{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 0;line-height:1.5}
+.pk{color:#8e44ad;display:inline-block;min-width:215px}
+.pv{color:#2c3e50}
+.child{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 0}
+.cl{color:#27ae60;font-weight:600}
+.cn{color:#555}
+.empty{color:#bbb;font-style:italic;padding:2px 0}
+button{font-size:12px;padding:4px 10px;margin-right:6px;cursor:pointer}
+</style></head><body>
+<h1>HZ-EVM-RK3588 DTS 完整结构树</h1>
+<div class="sub">main @ d11c0c9 · 点击标题展开/收起 · 每个节点的所有属性与子节点均列出</div>
+<button onclick="all(1)">全部展开</button><button onclick="all(0)">全部收起</button><br><br>
+<div class="file" style="border-left-color:#2c7fb8">
+<div class="ftitle" onclick="tog(this)" style="color:#2c7fb8">▾ rk3588-hz-evm-rk3588.dts <span class="badge">1 节点块</span></div>
+<div class="fbody">
+<div class="inc"><b>include</b> → dt-bindings/gpio/gpio.h &nbsp;·&nbsp; dt-bindings/input/input.h &nbsp;·&nbsp; dt-bindings/pinctrl/rockchip.h &nbsp;·&nbsp; dt-bindings/soc/rockchip,vop2.h &nbsp;·&nbsp; dt-bindings/usb/pd.h &nbsp;·&nbsp; rk3588.dtsi &nbsp;·&nbsp; rk3588-hz-evm-rk3588-pmic.dtsi &nbsp;·&nbsp; rk3588-hz-evm-rk3588-peripherals.dtsi &nbsp;·&nbsp; rk3588-hz-evm-rk3588-pinctrl.dtsi</div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">/</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">model</span><span class="pv">= &quot;HZ-EVM-RK3588&quot;</span></div>
+<div class="prop"><span class="pk">compatible</span><span class="pv">= &quot;hezuo,hz-evm-rk3588&quot;, &quot;rockchip,rk3588&quot;</span></div>
+</div></div>
+</div></div>
+<div class="file" style="border-left-color:#d68910">
+<div class="ftitle" onclick="tog(this)" style="color:#d68910">▾ rk3588-hz-evm-rk3588-pmic.dtsi <span class="badge">14 节点块</span></div>
+<div class="fbody">
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">/</span> <span class="cnt">8 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">vcc12v_dcin</span> : <span class="cn">vcc12v-dcin</span></div>
+<div class="child"><span class="cl">vcc5v0_sys</span> : <span class="cn">vcc5v0-sys</span></div>
+<div class="child"><span class="cl">vcc_1v1_nldo_s3</span> : <span class="cn">vcc-1v1-nldo-s3</span></div>
+<div class="child"><span class="cl">vcc3v3_pcie30</span> : <span class="cn">vcc3v3-pcie30</span></div>
+<div class="child"><span class="cl">vcc3v3_mini_pcie</span> : <span class="cn">vcc3v3-mini-pcie</span></div>
+<div class="child"><span class="cl">vcc5v0_host</span> : <span class="cn">vcc5v0-host</span></div>
+<div class="child"><span class="cl">vcc_usbhub_rst</span> : <span class="cn">vcc-usbhub-rst</span></div>
+<div class="child"><span class="cl">vcc2v8_mipicsi</span> : <span class="cn">vcc2v8-mipicsi</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;spi2</span> <span class="cnt">7 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">assigned-clocks</span><span class="pv">= &lt;&amp;cru CLK_SPI2&gt;</span></div>
+<div class="prop"><span class="pk">assigned-clock-rates</span><span class="pv">= &lt;200000000&gt;</span></div>
+<div class="prop"><span class="pk">num-cs</span><span class="pv">= &lt;1&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;spi2m2_cs0 &amp;spi2m2_pins&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+<div class="child"><span class="cl">rk806</span> : <span class="cn">pmic@0</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2c0</span> <span class="cnt">5 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;i2c0m2_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+<div class="child"><span class="cl">vdd_cpu_big0_s0</span> : <span class="cn">regulator@42</span></div>
+<div class="child"><span class="cl">vdd_cpu_big1_s0</span> : <span class="cn">regulator@43</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2c1</span> <span class="cnt">4 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;i2c1m2_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+<div class="child"><span class="cl">vdd_npu_s0</span> : <span class="cn">regulator@42</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_l0</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_l1</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_l2</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_l3</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_b0</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_b1</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_b2</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cpu_b3</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cluster1_opp_table</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;cluster2_opp_table</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+</div></div>
+<div class="file" style="border-left-color:#2e8b57">
+<div class="ftitle" onclick="tog(this)" style="color:#2e8b57">▾ rk3588-hz-evm-rk3588-pinctrl.dtsi <span class="badge">1 节点块</span></div>
+<div class="fbody">
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pinctrl</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+</div></div>
+<div class="file" style="border-left-color:#c0392b">
+<div class="ftitle" onclick="tog(this)" style="color:#c0392b">▾ rk3588-hz-evm-rk3588-peripherals.dtsi <span class="badge">64 节点块</span></div>
+<div class="fbody">
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">/</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;gpu</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">mali-supply</span><span class="pv">= &lt;&amp;vdd_gpu_s0&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pd_gpu</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">domain-supply</span><span class="pv">= &lt;&amp;vdd_gpu_s0&gt;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2c6</span> <span class="cnt">4 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;i2c6m0_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+<div class="child"><span class="cl">pcf8563</span> : <span class="cn">rtc@51</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2c7</span> <span class="cnt">4 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;i2c7m0_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+<div class="child"><span class="cl">es8388</span> : <span class="cn">audio-codec@11</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2s0_8ch</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;disabled&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;i2s0_lrck &amp;i2s0_mclk &amp;i2s0_sclk &amp;i2s0_sdi0 &amp;i2s0_sdo0&gt;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;gmac0</span> <span class="cnt">8 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">phy-mode</span><span class="pv">= &quot;rgmii-rxid&quot;</span></div>
+<div class="prop"><span class="pk">clock_in_out</span><span class="pv">= &quot;output&quot;</span></div>
+<div class="prop"><span class="pk">snps,reset-gpio</span><span class="pv">= &lt;&amp;gpio3 RK_PB2 GPIO_ACTIVE_LOW&gt;</span></div>
+<div class="prop"><span class="pk">snps,reset-delays-us</span><span class="pv">= &lt;0 20000 100000&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">tx_delay</span><span class="pv">= &lt;0x43&gt;</span></div>
+<div class="prop"><span class="pk">phy-handle</span><span class="pv">= &lt;&amp;rgmii_phy0&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;gmac1</span> <span class="cnt">8 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">phy-mode</span><span class="pv">= &quot;rgmii-rxid&quot;</span></div>
+<div class="prop"><span class="pk">clock_in_out</span><span class="pv">= &quot;output&quot;</span></div>
+<div class="prop"><span class="pk">snps,reset-gpio</span><span class="pv">= &lt;&amp;gpio3 RK_PB7 GPIO_ACTIVE_LOW&gt;</span></div>
+<div class="prop"><span class="pk">snps,reset-delays-us</span><span class="pv">= &lt;0 20000 100000&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">tx_delay</span><span class="pv">= &lt;0x43&gt;</span></div>
+<div class="prop"><span class="pk">phy-handle</span><span class="pv">= &lt;&amp;rgmii_phy1&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;disabled&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;mdio0</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">rgmii_phy0</span> : <span class="cn">ethernet-phy@1</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;mdio1</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">rgmii_phy1</span> : <span class="cn">ethernet-phy@3</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;combphy2_psu</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pcie2x1l2</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pcie2x1l0</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pcie2x1l1</span> <span class="cnt">4 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;pcie2_1_rst&gt;</span></div>
+<div class="prop"><span class="pk">reset-gpios</span><span class="pv">= &lt;&amp;gpio4 RK_PA2 GPIO_ACTIVE_HIGH&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pcie30phy</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;disabled&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pcie3x4</span> <span class="cnt">5 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;pcie3_reset&gt;</span></div>
+<div class="prop"><span class="pk">reset-gpios</span><span class="pv">= &lt;&amp;gpio4 RK_PB6 GPIO_ACTIVE_HIGH&gt;</span></div>
+<div class="prop"><span class="pk">vpcie3v3-supply</span><span class="pv">= &lt;&amp;vcc3v3_pcie30&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;disabled&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pcie3x2</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy2</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy2_host</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usb_host0_ehci</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usb_host0_ohci</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy3</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy3_host</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usb_host1_ehci</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usb_host1_ohci</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy0</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy0_otg</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usbdp_phy0</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">rockchip,dp-lane-mux</span><span class="pv">= &lt;2 3&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usb_host0_xhci</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">dr_mode</span><span class="pv">= &quot;peripheral&quot;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy1</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;u2phy1_otg</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usbdp_phy1</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">rockchip,dp-lane-mux</span><span class="pv">= &lt;2 3&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;usb_host1_xhci</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">dr_mode</span><span class="pv">= &quot;host&quot;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;dp0</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;dp1</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi0</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi0_in</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">hdmi0_in_vp0</span> : <span class="cn">endpoint</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi0_out</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">hdmi0_out_con</span> : <span class="cn">endpoint</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdptxphy0</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi0_sound</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2s5_8ch</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi1</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi1_in</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">hdmi1_in_vp1</span> : <span class="cn">endpoint</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi1_out</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">hdmi1_out_con</span> : <span class="cn">endpoint</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdptxphy1</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi1_sound</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;vop_mmu</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;vop</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;vp0</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">vp0_out_hdmi0</span> : <span class="cn">endpoint@ROCKCHIP_VOP2_EP_HDMI0</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;vp1</span> <span class="cnt">1 项</span></div>
+<div class="nbody">
+<div class="child"><span class="cl">vp1_out_hdmi1</span> : <span class="cn">endpoint@ROCKCHIP_VOP2_EP_HDMI1</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi_receiver_cma</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;i2s7_8ch</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;hdmi_receiver</span> <span class="cnt">4 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">hpd-gpios</span><span class="pv">= &lt;&amp;gpio1 RK_PD5 GPIO_ACTIVE_LOW&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;hdmim1_rx_cec &amp;hdmim1_rx_hpdin &amp;hdmim1_rx_scl &amp;hdmim1_rx_sda &amp;hdmirx_hpd&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;sdhci</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">bus-width</span><span class="pv">= &lt;8&gt;</span></div>
+<div class="prop"><span class="pk">max-frequency</span><span class="pv">= &lt;200000000&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;sdmmc</span> <span class="cnt">4 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">bus-width</span><span class="pv">= &lt;4&gt;</span></div>
+<div class="prop"><span class="pk">vmmc-supply</span><span class="pv">= &lt;&amp;vcc_3v3_s3&gt;</span></div>
+<div class="prop"><span class="pk">vqmmc-supply</span><span class="pv">= &lt;&amp;vccio_sd_s0&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;uart2</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;uart2m0_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;uart0</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;uart0m0_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;uart7</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;uart7m1_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;uart8</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;uart8m0_xfer&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;wdt</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pwm0</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;pwm0m2_pins&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;disabled&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;pwm11</span> <span class="cnt">3 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">pinctrl-0</span><span class="pv">= &lt;&amp;pwm11m2_pins&gt;</span></div>
+<div class="prop"><span class="pk">pinctrl-names</span><span class="pv">= &quot;default&quot;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;disabled&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;saradc</span> <span class="cnt">2 项</span></div>
+<div class="nbody">
+<div class="prop"><span class="pk">vref-supply</span><span class="pv">= &lt;&amp;avcc_1v8_s0&gt;</span></div>
+<div class="prop"><span class="pk">status</span><span class="pv">= &quot;okay&quot;</span></div>
+</div></div>
+<div class="node">
+<div class="ntitle" onclick="tog(this)">▾ <span class="nh">&amp;tsadc</span> <span class="cnt">0 项</span></div>
+<div class="nbody">
+<div class="empty">(无直接属性)</div>
+</div></div>
+</div></div>
+<script>
+function tog(e){var n=e.nextElementSibling;var hid=n.style.display==='none';n.style.display=hid?'':'none';e.firstChild.nodeValue=e.firstChild.nodeValue.replace(hid?'▸':'▾',hid?'▾':'▸');}
+function all(open){document.querySelectorAll('.fbody,.nbody').forEach(function(n){n.style.display=open?'':'none';});document.querySelectorAll('.ftitle,.ntitle').forEach(function(e){e.firstChild.nodeValue=e.firstChild.nodeValue.replace(/[▾▸]/,open?'▾':'▸');});}
+</script></body></html>

@@ -286,8 +286,15 @@ dtc** — `build.yml` runs the real compiler during the kernel build.
 - `cpufreq` "unlisted initial frequency" warning fixed by adding `opp-1008000000`
   to `cluster1_opp_table` / `cluster2_opp_table` (big cores handed to the kernel at
   1008 MHz by mainline U-Boot).
-- `avdd_0v75_s0` regulator "Bringing 750000uV into 837500uV" line is benign and left
-  as-is (PMIC boot value, not dts-fixable).
+- `avdd_0v75_s0` is defined in the board DTS with `regulator-min/max-microvolt =
+  <837500>`, so the kernel actively programs the rail from the RK806 boot value
+  of 750 mV up to 837.5 mV — the "Bringing 750000uV into 837500uV" log line is a
+  **consequence of the DTS**, not an unfixable PMIC boot artifact. The 837.5 mV
+  value comes from the vendor BSP and is 11.7% above the 750 mV used by upstream
+  `rk3588-evb1-v10.dts` (which places `avdd_0v75_s0` on `nldo-reg4`, not `reg3`).
+  **Unverified against this board's schematic** — confirm the AVDD rail voltage
+  before production. If the rail should be 750 mV, change both min/max to
+  `<750000>` in `rk3588-hz-evm-rk3588-pmic.dtsi`.
 - Peripherals disabled on this conservative bring-up: `gmac1` (2nd GbE, pending PHY
   addr from schematics), `sound` + `es8388` codec, `pcf8563` RTC, and `pcie3x4`
   (boot-hang workaround — PERST# polarity / slot wiring still to be confirmed from

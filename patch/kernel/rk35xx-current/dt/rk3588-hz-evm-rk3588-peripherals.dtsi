@@ -314,6 +314,13 @@
 &hdptxphy1 { status = "okay"; };
 &hdmi1_sound { status = "okay"; };
 
+/* hdmi1_sound's CPU DAI is i2s6_8ch (rk3588-extra.dtsi:22). Both must be
+ * enabled or simple-audio-card will defer its probe forever. Upstream
+ * boards that enable hdmi1_sound (coolpi-cm5-evb, armsom-w3) enable this
+ * controller too.
+ */
+&i2s6_8ch { status = "okay"; };
+
 &vop_mmu { status = "okay"; };
 &vop { status = "okay"; };
 
