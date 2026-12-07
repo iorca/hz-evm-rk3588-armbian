@@ -232,6 +232,47 @@ gh release download armbian-rootfs-cache \
    --dir armbian-build/cache/rootfs
 ```
 
+## Board DTS layout
+
+The kernel-side board tree is split the way upstream boards do it
+(cf. `rk3588-edgeble-neu6a-io.dts`):
+
+```
+patch/kernel/rk35xx-current/dt/
+  rk3588-hz-evm-rk3588.dts              board identity, top-level nodes, includes
+  rk3588-hz-evm-rk3588-pmic.dtsi        fixed rails, RK806 (SPI2), rk8602/rk8603, cpu-supply
+  rk3588-hz-evm-rk3588-peripherals.dtsi USB, HDMI, GMAC, storage, UART, PCIe, audio
+  rk3588-hz-evm-rk3588-pinctrl.dtsi     board-specific pin groups
+```
+
+Armbian's `dts-directories` handling copies **all** files from `dt/` into
+`arch/arm64/boot/dts/rockchip/`, but only the `.dts` into the Makefile
+(`dt_makefile_patcher.py:275`). The `.dtsi` files therefore take part in
+preprocessing via relative `#include` without appearing as standalone DT targets.
+
+## Checking the DTS without a full build
+
+`tools/dts_lint.py` runs two static checkers over the **include-expanded** tree
+(DTS preprocessing yields one namespace, so checking files in isolation
+produces false positives). It covers label resolution, duplicate labels,
+bracket/quote balance, pin conflicts (including pin-function versus upstream
+ownership), supply chains, `pinctrl-names` validity, and disabled-node misuse.
+
+```bash
+# First run downloads the minimal upstream reference set into .dts-ref/
+python3 tools/dts_lint.py \
+  patch/kernel/rk35xx-current/dt/rk3588-hz-evm-rk3588.dts \
+  --ref .dts-ref --fetch-ref
+
+# Later runs reuse the cached reference set
+python3 tools/dts_lint.py \
+  patch/kernel/rk35xx-current/dt/rk3588-hz-evm-rk3588.dts \
+  --ref .dts-ref
+```
+
+No `dtc` and no kernel tree are needed. This is a static checker, **not a
+replacement for dtc** — CI runs the real thing during the kernel build.
+
 ## Notes / status
 
 - Only `BRANCH=current` (mainline 6.18) is supported. `BRANCH=vendor` deliberately

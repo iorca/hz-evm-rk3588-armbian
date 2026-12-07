@@ -69,7 +69,10 @@
 		vin-supply = <&vcc12v_dcin>;
 	};
 
-	/* mini-PCIe power enable (GPIO1_PB2) */
+	/* mini-PCIe power enable (GPIO1_PB2).
+	 * Carried over from the BSP dts. No consumer node references it in
+	 * mainline yet, so it stays off unless a mini-PCIe device is added.
+	 */
 	vcc3v3_mini_pcie: vcc3v3-mini-pcie {
 		compatible = "regulator-fixed";
 		regulator-always-on;
@@ -92,7 +95,11 @@
 		vin-supply = <&vcc5v0_sys>;
 	};
 
-	/* USB hub (GL852G) reset */
+	/* USB hub (GL852G) reset.
+	 * Carried over from the BSP dts; no consumer node references it yet.
+	 * If the hub ever fails to come out of reset, this is the rail/GPIO
+	 * to wire to the hub node - do not silently delete it.
+	 */
 	vcc_usbhub_rst: vcc-usbhub-rst {
 		compatible = "regulator-fixed";
 		regulator-always-on;
@@ -106,6 +113,8 @@
 	/* MIPI CSI 2.8 V — OFF: no camera consumer in this build.
 	 * When MIPI cameras come back, set status = "okay" here together
 	 * with the camera nodes and re-check GPIO2_PC4 against the schematic.
+	 * This one is explicitly status="disabled"; the two rails above are
+	 * enabled but have no consumer, which is equally harmless.
 	 */
 	vcc2v8_mipicsi: vcc2v8-mipicsi {
 		compatible = "regulator-fixed";
