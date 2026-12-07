@@ -235,10 +235,36 @@ README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
 
 | 项 | 说明 | 阻塞原因 |
 |---|---|---|
-| avdd_0v75_s0 电压 | 837.5 mV vs 750 mV，差 11.7% | 需原理图确认 AVDD rail |
-| pcie3x4 启用 | PERST# 极性 / slot 接线 / 3.3V 使能 GPIO | 需底板原理图 |
-| gmac1 启用 | PHY 地址未确认 | 需底板原理图 |
-| es8388 / sound 启用 | codec I2C 读不到 | 需硬件排查 |
-| pcf8563 RTC 启用 | probe write error | 需硬件排查 |
+| ~~avdd_0v75_s0 电压~~ | **已解除**：BSP `rk3588-rk806-single.dtsi:363-372` 也是 837500，与 mainline 一致。README 的 "vendor BSP 值" 表述准确 | 已核对 BSP 原件 |
+| pcie3x4 启用 | BSP 同样 `status="disabled"` + GPIO4_PB6 ACTIVE_HIGH，与 mainline 逐字一致 | 需底板原理图 |
+| gmac1 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为实测 PHY 无应答（-ENODEV, MDIO addr 3 missing）——有实测依据，保留 | 需硬件排查 PHY |
+| es8388 / sound 启用 | **BSP 是 `status="okay"`**（用 rockchip,multicodecs-card），mainline 关闭是因为 codec I2C 读不到——bring-up 规避，非 vendor 决定 | 需硬件排查 codec |
+| pcf8563 RTC 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 probe write error | 需硬件排查 |
 | 2133MHz DDR 实测 | 颗粒/PCB 能否扛住 | 需目标硬件 |
-| vcc_usbhub_rst 接线 | GL852G hub 复位 GPIO 没接上驱动 | 需底板原理图 |
+| vcc_usbhub_rst 接线 | **新发现**：BSP 里 GPIO4_PA2 还是 4G 模块复位（`vcc_4g_rst`），mainline 里是 PCIe2.0 x1 PERST#（`pcie2_1_rst`）。同一根脚两种用途，**必须靠原理图定** | 需底板原理图 |
+| hp_det 极性 | **BSP `hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>`**，mainline 的 `hp_det` pin 组无极性覆盖 | 需原理图确认耳机检测极性 |
+
+---
+
+## 9. BSP 原件交叉验证（2026-12-07）
+
+厂商 SDK（`01_HZ-EVM-RK3588_LINUX6.1_V1.2.0/kernel-6.1`）的板级 DTS 已入库
+`docs/bsp-dts/`，用于交叉验证。**核对结果：**
+
+| 项 | BSP | mainline | 结论 |
+|---|---|---|---|
+| avdd_0v75_s0 | 837500 (`rk3588-rk806-single.dtsi:363`) | 837500 | **一致**，README 表述准确 |
+| pcie3x4 | disabled, GPIO4_PB6 ACTIVE_HIGH | 同 | **逐字一致** |
+| gmac1 | **okay** | disabled | BSP 启用；mainline 因实测 PHY 无应答关闭，有依据 |
+| es8388_sound | **okay**（rockchip,multicodecs-card） | disabled | BSP 启用；mainline 因 codec I2C 读不到关闭，bring-up 规避 |
+| pcf8563 | **okay** | disabled | BSP 启用；mainline 因 probe write error 关闭 |
+| hp-det-gpio | **GPIO_ACTIVE_HIGH** | 无极性覆盖 | **真差异**，需原理图 |
+| GPIO4_PA2 | mini-PCIe 使能 + **4G 复位**（`vcc_4g_rst`） | PCIe2.0 x1 PERST#（`pcie2_1_rst`） | **同一根脚两种用途**，必须靠原理图定 |
+
+**BSP 的 es8388_sound 用 `rockchip,multicodecs-card` + `hp-det-gpio` +
+`io-channels = <&saradc 3>`（ADC 检测），mainline 用 `simple-audio-card` +
+`hp_det` pin 组。移植时改的绑定，不是遗漏。
+
+**BSP 的 `vcc_4g_rst` 与 `vcc_usbhub_rst` 同名节点名**（`vcc-usbhub-rst`）但
+label 不同，能编译。GPIO4_PA2 在 BSP 里同时是 mini-PCIe 使能和 4G 复位 ——
+mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根脚**。
