@@ -31,79 +31,80 @@ from collections import defaultdict
 # 所以要反复匹配 label 前缀，直到遇到真正的 node 名 + {
 # ---------------------------------------------------------------- 参考集自动获取
 
-REF_FILES = [
-    # Linux dtsi (rkbin 风格存成 k- 前缀, 见 _ref/ 约定)
-    ('https://raw.githubusercontent.com/torvalds/linux/v6.18/arch/arm64/boot/dts/rockchip/%s',
-     ['rk3588.dtsi', 'rk3588s.dtsi', 'rk3588-base.dtsi',
-      'rk3588-base-pinctrl.dtsi', 'rk3588-extra.dtsi',
-      'rk3588-extra-pinctrl.dtsi', 'rk3588-opp.dtsi',
-      'rockchip-pinconf.dtsi']),
-    # dt-bindings 头文件
-    ('https://raw.githubusercontent.com/torvalds/linux/v6.18/include/dt-bindings/%s',
-     ['gpio/gpio.h', 'input/input.h', 'soc/rockchip,vop2.h', 'usb/pd.h']),
-]
-
-
 def fetch_ref_dir(dest):
-    """下载检查所需的最小上游参考集到 dest，返回是否全部成功。"""
+    """下载检查所需的最小上游参考集到 dest，返回是否全部成功。
+
+    先看 dest 是否已有文件（缓存命中直接返回）。否则用 GitHub codeload 的
+    tarball 一次请求拿全，避免逐文件请求触发 429 限流 —— CI 上 runner 的
+    共享出口 IP 很容易被 raw.githubusercontent.com 限速。
+    """
+    import io
+    import tarfile
     import urllib.request
-    ok = True
-    for base, names in REF_FILES:
-        is_dtsi = base.endswith('rockchip/%s')
-        for name in names:
-            if is_dtsi:
-                out = os.path.join(dest, 'k-' + os.path.basename(name))
-            else:
-                # 头文件要保留 dt-bindings/ 下的相对路径,
-                # check_includes() 在 <ref>/inc/dt-bindings/... 下查找
-                out = os.path.join(dest, 'inc', 'dt-bindings', name)
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            if os.path.isfile(out):
-                continue
-            url = base % name
-            import time
-            data = None
-            for attempt in range(4):
-                try:
-                    with urllib.request.urlopen(url, timeout=30) as r:
-                        data = r.read()
-                    break
-                except Exception as e:
-                    if attempt == 3:
-                        print('  ! %s: %s' % (name, e))
-                    else:
-                        time.sleep(2 ** attempt)  # 1s, 2s, 4s - GitHub 429 限流
-            if data is None:
-                ok = False
-            else:
-                open(out, 'wb').write(data)
-                print('  + %s' % os.path.basename(out))
-    # pinctrl 头: Linux 的 include/dt-bindings/pinctrl/rockchip.h
-    out = os.path.join(dest, 'inc/dt-bindings/pinctrl/rockchip.h')
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    if not os.path.isfile(out):
+
+    os.makedirs(dest, exist_ok=True)
+    # 缓存命中: 关键文件都在就直接返回
+    needed = ['k-' + n for n in ('rk3588.dtsi', 'rk3588-base.dtsi',
+                                  'rk3588-base-pinctrl.dtsi')]
+    if all(os.path.isfile(os.path.join(dest, n)) for n in needed):
+        print('  (reference set already cached)')
+        return True
+
+    url = 'https://codeload.github.com/torvalds/linux/tar.gz/refs/tags/v6.18'
+    import time
+    data = None
+    for attempt in range(4):
         try:
-            import urllib.request
-            url = ('https://raw.githubusercontent.com/torvalds/linux/v6.18/'
-                   'include/dt-bindings/pinctrl/rockchip.h')
-            import time
-            for attempt in range(4):
-                try:
-                    with urllib.request.urlopen(url, timeout=30) as r:
-                        data = r.read()
-                    open(out, 'wb').write(data)
-                    print('  + rockchip.h (pinctrl)')
-                    break
-                except Exception as e:
-                    if attempt == 3:
-                        print('  ! pinctrl/rockchip.h: %s' % e)
-                        ok = False
-                    else:
-                        time.sleep(2 ** attempt)
+            with urllib.request.urlopen(url, timeout=120) as r:
+                data = r.read()
+            break
         except Exception as e:
-            print('  ! pinctrl/rockchip.h: %s' % e)
-            ok = False
-    return ok
+            print('  ! tarball attempt %d: %s' % (attempt + 1, e))
+            if attempt < 3:
+                time.sleep(3 * (attempt + 1))
+    if data is None:
+        return False
+
+    dts_prefix = 'linux-6.18/arch/arm64/boot/dts/rockchip/'
+    inc_prefix = 'linux-6.18/include/dt-bindings/'
+    dts_names = {n: True for n in (
+        'rk3588.dtsi', 'rk3588s.dtsi', 'rk3588-base.dtsi',
+        'rk3588-base-pinctrl.dtsi', 'rk3588-extra.dtsi',
+        'rk3588-extra-pinctrl.dtsi', 'rk3588-opp.dtsi',
+        'rockchip-pinconf.dtsi')}
+    inc_names = {n: True for n in (
+        'gpio/gpio.h', 'input/input.h', 'soc/rockchip,vop2.h', 'usb/pd.h',
+        'pinctrl/rockchip.h')}
+
+    with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                continue
+            name = member.name
+            if name.startswith(dts_prefix):
+                base = name[len(dts_prefix):]
+                if base not in dts_names:
+                    continue
+                out = os.path.join(dest, 'k-' + base)
+            elif name.startswith(inc_prefix):
+                rel = name[len(inc_prefix):]
+                if rel not in inc_names:
+                    continue
+                out = os.path.join(dest, 'inc', 'dt-bindings', rel)
+            else:
+                continue
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with tf.extractfile(member) as src, open(out, 'wb') as dst:
+                dst.write(src.read())
+            print('  + %s' % os.path.relpath(out, dest))
+
+    got = [n for n in dts_names if not os.path.isfile(os.path.join(dest, 'k-' + n))]
+    got += [n for n in inc_names
+            if not os.path.isfile(os.path.join(dest, 'inc/dt-bindings', n))]
+    if got:
+        print('  ! missing from tarball: %s' % got)
+        return False
+    return True
 
 
 RE_LABEL_DEF = re.compile(
@@ -195,7 +196,13 @@ def load_upstream(ref_dir):
             for lab in _labels_in_line(line):
                 labels[lab].append(os.path.basename(path))
 
-    for path in sorted(glob.glob(os.path.join(ref_dir, 'b-*.h'))):
+    # dt-bindings 头文件: 兼容两种布局
+    #   - <ref>/b-*.h                        (工作区历史布局)
+    #   - <ref>/inc/dt-bindings/**/*.h        (仓库内附的参考集)
+    header_paths = sorted(glob.glob(os.path.join(ref_dir, 'b-*.h')))
+    header_paths += sorted(glob.glob(
+        os.path.join(ref_dir, 'inc', 'dt-bindings', '**', '*.h'), recursive=True))
+    for path in header_paths:
         raw = open(path, encoding='utf-8', errors='ignore').read()
         for m in re.finditer(r'#define\s+([A-Za-z_][A-Za-z0-9_]*)', raw):
             macros.add(m.group(1))
@@ -632,10 +639,6 @@ def main():
     args = ap.parse_args()
 
     REF_DIR = args.ref
-    if REF_DIR and not os.path.isdir(REF_DIR):
-        print('ERROR: --ref directory does not exist: %s' % REF_DIR)
-        print('       pass --fetch-ref to create it, or point to an existing one.')
-        return 2
     if args.fetch_ref:
         if not REF_DIR:
             REF_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.dts-ref')
@@ -645,6 +648,10 @@ def main():
                   'that would be full of false positives. Re-run --fetch-ref.')
             return 2
         print()
+    elif REF_DIR and not os.path.isdir(REF_DIR):
+        print('ERROR: --ref directory does not exist: %s' % REF_DIR)
+        print('       pass --fetch-ref to create it, or point to an existing one.')
+        return 2
 
     # 展开同目录的 #include "..." —— DTS 预处理后是单一命名空间
     expanded = expand_includes(args.dts)

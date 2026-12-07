@@ -259,19 +259,18 @@ bracket/quote balance, pin conflicts (including pin-function versus upstream
 ownership), supply chains, `pinctrl-names` validity, and disabled-node misuse.
 
 ```bash
-# First run downloads the minimal upstream reference set into .dts-ref/
 python3 tools/dts_lint.py \
   patch/kernel/rk35xx-current/dt/rk3588-hz-evm-rk3588.dts \
-  --ref .dts-ref --fetch-ref
-
-# Later runs reuse the cached reference set
-python3 tools/dts_lint.py \
-  patch/kernel/rk35xx-current/dt/rk3588-hz-evm-rk3588.dts \
-  --ref .dts-ref
+  --ref tools/dts-ref
 ```
 
-No `dtc` and no kernel tree are needed. This is a static checker, **not a
-replacement for dtc** — CI runs the real thing during the kernel build.
+The minimal upstream reference set (Linux 6.18 rk3588 dtsi + dt-bindings
+headers, ~270 KB) is committed under `tools/dts-ref/`, so this works with
+no network and no kernel checkout. `--fetch-ref` is still available to
+refresh it from upstream if needed.
+
+No `dtc` is needed. This is a static checker, **not a replacement for
+dtc** — `build.yml` runs the real compiler during the kernel build.
 
 ## Notes / status
 
