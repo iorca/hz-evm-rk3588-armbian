@@ -22,7 +22,7 @@ on:
       - "config/**"
       - "patch/**"
       - "ddr/**"
-      - ".github/workflows/**"
+      - ".github/workflows/build.yml"
 
 env:
   # Pinned on purpose. The rootfs cache name embeds a hash of armbian/build's
