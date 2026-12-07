@@ -9,6 +9,50 @@
  * the status and reading the note next to it.
  */
 
+/* ==================== board connectors ==================== */
+
+/ {
+	/* The sound card is disabled together with the es8388 codec and the
+	 * I2S controller; see the audio section below.
+	 */
+	sound {
+		compatible = "simple-audio-card";
+		status = "disabled";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,name = "HZ-EVM-ES8388";
+		simple-audio-card,mclk-fs = <256>;
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s0_8ch>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&es8388>;
+			system-clock-frequency = <12288000>;
+		};
+	};
+
+	hdmi0-con {
+		compatible = "hdmi-connector";
+		type = "a";
+		port {
+			hdmi0_con_in: endpoint {
+				remote-endpoint = <&hdmi0_out_con>;
+			};
+		};
+	};
+
+	hdmi1-con {
+		compatible = "hdmi-connector";
+		type = "a";
+		port {
+			hdmi1_con_in: endpoint {
+				remote-endpoint = <&hdmi1_out_con>;
+			};
+		};
+	};
+};
+
 /* ==================== GPU ==================== */
 
 &gpu {
@@ -396,3 +440,11 @@
 };
 
 &tsadc { status = "okay"; };
+
+/* ===== CAN =====
+ *
+ * Mainline has no BSP-specific can0/can1 nodes (rockchip,can-2.0);
+ * referencing them fails with "Label or path can0 not found". Left out to
+ * get mainline running. Bringing CAN back means using the upstream
+ * rockchip,rk3588-canfd binding and working out the pins and clocks.
+ */

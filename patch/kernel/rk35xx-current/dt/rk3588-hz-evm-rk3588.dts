@@ -55,81 +55,11 @@
 		stdout-path = "serial2:1500000n8";
 	};
 
-	sound {
-		compatible = "simple-audio-card";
-		/* Disabled together with the es8388 codec and the I2S
-		 * controller; see the audio section in the peripherals dtsi.
-		 */
-		status = "disabled";
-		simple-audio-card,format = "i2s";
-		simple-audio-card,name = "HZ-EVM-ES8388";
-		simple-audio-card,mclk-fs = <256>;
-
-		simple-audio-card,cpu {
-			sound-dai = <&i2s0_8ch>;
-		};
-
-		simple-audio-card,codec {
-			sound-dai = <&es8388>;
-			system-clock-frequency = <12288000>;
-		};
-	};
-
-	hdmi0-con {
-		compatible = "hdmi-connector";
-		type = "a";
-		port {
-			hdmi0_con_in: endpoint {
-				remote-endpoint = <&hdmi0_out_con>;
-			};
-		};
-	};
-
-	hdmi1-con {
-		compatible = "hdmi-connector";
-		type = "a";
-		port {
-			hdmi1_con_in: endpoint {
-				remote-endpoint = <&hdmi1_out_con>;
-			};
-		};
-	};
 };
 
-/* ===== CPU operating points =====
- *
- * Fixes the cpufreq "unlisted initial frequency" warning. Mainline U-Boot
- * hands the big cores (CPU4-7) over to the kernel at 1008 MHz, but the
- * big-cluster OPP table in rk3588-opp.dtsi starts at 1200 MHz, so the
- * kernel reports
- *     "Running at unlisted initial frequency: 1008000 kHz".
- * Adding a 1008 MHz entry to cluster1/cluster2 makes that legal and the
- * warning goes away. The voltage is taken from the 1200 MHz step
- * (675000 uV) to stay conservative.
- *
- * Only the big clusters need it: the little cluster (cluster0) already has
- * a 1008 MHz step.
- */
-&cluster1_opp_table {
-	opp-1008000000 {
-		opp-hz = /bits/ 64 <1008000000>;
-		opp-microvolt = <675000 675000 1000000>;
-		clock-latency-ns = <40000>;
-	};
-};
-
-&cluster2_opp_table {
-	opp-1008000000 {
-		opp-hz = /bits/ 64 <1008000000>;
-		opp-microvolt = <675000 675000 1000000>;
-		clock-latency-ns = <40000>;
-	};
-};
-
-/* ===== CAN =====
- *
- * Mainline has no BSP-specific can0/can1 nodes (rockchip,can-2.0);
- * referencing them fails with "Label or path can0 not found". Left out to
- * get mainline running. Bringing CAN back means using the upstream
- * rockchip,rk3588-canfd binding and working out the pins and clocks.
+/*
+ * The board description is split into functional dtsi files included
+ * above. Keep this file limited to board identity: model/compatible,
+ * aliases, chosen, and the include list. Everything else belongs in
+ * the pmic / peripherals / pinctrl dtsi files.
  */

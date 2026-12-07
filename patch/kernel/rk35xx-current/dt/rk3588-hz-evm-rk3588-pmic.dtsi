@@ -358,3 +358,35 @@
 &cpu_b1 { cpu-supply = <&vdd_cpu_big0_s0>; };
 &cpu_b2 { cpu-supply = <&vdd_cpu_big1_s0>; };
 &cpu_b3 { cpu-supply = <&vdd_cpu_big1_s0>; };
+
+
+/* ===== CPU operating points =====
+ *
+ * Fixes the cpufreq "unlisted initial frequency" warning. Mainline U-Boot
+ * hands the big cores (CPU4-7) over to the kernel at 1008 MHz, but the
+ * big-cluster OPP table in rk3588-opp.dtsi starts at 1200 MHz, so the
+ * kernel reports
+ *     "Running at unlisted initial frequency: 1008000 kHz".
+ * Adding a 1008 MHz entry to cluster1/cluster2 makes that legal and the
+ * warning goes away. The voltage is taken from the 1200 MHz step
+ * (675000 uV) to stay conservative.
+ *
+ * Only the big clusters need it: the little cluster (cluster0) already has
+ * a 1008 MHz step.
+ */
+&cluster1_opp_table {
+	opp-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <675000 675000 1000000>;
+		clock-latency-ns = <40000>;
+	};
+};
+
+&cluster2_opp_table {
+	opp-1008000000 {
+		opp-hz = /bits/ 64 <1008000000>;
+		opp-microvolt = <675000 675000 1000000>;
+		clock-latency-ns = <40000>;
+	};
+};
+
