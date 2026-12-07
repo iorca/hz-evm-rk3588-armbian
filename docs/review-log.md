@@ -1,0 +1,244 @@
+# hz-evm-rk3588-armbian 审查与修复记录
+
+> **最终状态**：main @ `105b86f`，全部 CI 绿，DTC 通过，产物 `armbian-17.1` 已发布。
+> 本文档记录七轮审查与修复的完整过程，供后续维护参考。
+
+## 0. 基线
+
+| 项 | 值 |
+|---|---|
+| 仓库 | `https://github.com/iorca/hz-evm-rk3588-armbian` |
+| Armbian build | `04108a20e5de1c956425b3f5a2a7cba47ba829b8`（pinned） |
+| Linux kernel | `v6.18`（mainline current） |
+| U-Boot | `v2026.07`（tag `5b7003b7dd0ffb2d98f46edae3d818d9d1adc2bf`） |
+| DDR blob | `rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin` |
+
+---
+
+## 1. 第一轮：三处修复（提交 `0cab967`）
+
+### 1.1 pcie2x1l1 引脚组
+
+**问题**：板内自造 `pcie2x1l1_pins` 占 GPIO4_PA0/PA1 func4，但上游
+`rk3588-base-pinctrl.dtsi:1741-1758` 那是 `pcie30x1m1_1_clkreqn` / `pcie30x1m1_1_waken`
+—— **PCIe 3.0 x1 的信号**，不是 PCIe 2.0 x1。
+
+**修复**：改用上游 `pcie2_1_rst`(GPIO4_PA2) + 补 `pcie3_reset`(GPIO4_PB6)，
+与官方 `rk3588-evb1-v10.dts:546-565` 逐字一致。
+
+### 1.2 bootenv 隔离
+
+**问题**：`config/bootenv/rk35xx.txt` 是 rk3566/3568/3576/3588 **全家族共用**
+（`rockchip64_common.inc:180` 设 `BOOTENV_FILE='rk35xx.txt'`）。CI 的
+`cp -r config armbian-build/` 会覆盖上游那份，把别的板 `console=both` 变
+`console=serial`。
+
+**修复**：改为板级 `config/bootenv/hz-evm-rk3588.txt`，在 `post_family_config`
+hook 里设 `BOOTENV_FILE`（family 在 board conf 之后 source，顶层设会被覆盖）。
+
+### 1.3 LPDDR4X DDR 频率 2112 → 2133 MHz
+
+**机制**：rkbin blob 命名规则 `rk3588_ddr_lp4_<f>MHz_lp5_<f>MHz_*.bin`，
+`lp4` 槽是 LPDDR4/4X 频率。官方上限（`ddrbin_tool_user_guide.txt:270`）：
+`RK3588 | LP4/LP4x [306.5MHz - 2133MHz]`。Armbian 默认 2112MHz。
+
+**工具**：官方 `tools/ddrbin_tool.py`（纯标准库，Python 3.8+），用法：
+`-g` 导出参数 → 改 `lp4x_freq` → 以原 bin 为输入重新生成。
+
+**产物**：唯一差异 `lp4x_freq=2112 → 2133`，channel mask=15、
+first_init_dram_type=8(LPDDR4X)、dfs_disable=0、boot_fsp=0 及全部时序未动。
+
+**CI 注入的坑**：Armbian 的 `fetch_from_repo()` 对 rkbin 目录执行
+`git checkout -f FETCH_HEAD` + `git clean -q -d -f`：
+- 未跟踪文件 → 被 clean 删掉
+- 本地 commit 里的文件 → 被 checkout -f 冲掉
+- ✅ `.git/info/exclude` 匹配的 → 两者都躲过（唯一可行方案）
+
+**⚠️ 2133MHz 是 per-board 调优值**，官方无现成 blob（lp4 档只有 1848/2112）。
+颗粒/PCB 扛不住就是 DDR 训练失败、板子完全起不来。量产前必须实测。
+
+### 1.4 删冗余 `write_uboot_platform`
+
+上游 `rockchip64_common.inc:344-350` 逐字等价但多了日志包装和兜底分支。
+
+---
+
+## 2. 第二轮：DTS 深度检查 + 主线风格重构（提交 `1c566d8`）
+
+### 2.1 查出的真 bug：pwm pinctrl-names
+
+`pwm0/pwm11` 写了 `pinctrl-names = "active"`，但
+`drivers/pwm/pwm-rockchip.c` 里 `grep -c pinctrl` = **0**，驱动完全不碰 pinctrl。
+pin 组只能靠 pinctrl 核心的 `"default"` 状态自动应用。写成 `"active"` 需要驱动
+实现 `pinctrl_select_active()`，不存在 → **pin 组永不被应用**。
+上游 `rk3588-base.dtsi` 的 pwm0/pwm11 都是 `"default"`。
+
+### 2.2 解耦返工（提交 `d44fffc`）
+
+主人问"解耦合做好了吗"，实测发现**物理拆了、逻辑没拆**：跨文件引用 13 处
+且**双向依赖**（主 `.dts` ↔ `peripherals.dtsi`）。
+
+**修正**：`sound` + `hdmi*-con` 下沉到 peripherals.dtsi，CPU OPP 移到 pmic.dtsi。
+主 `.dts` 只剩 62 行纯身份。依赖变单向：`peripherals → pmic / pinctrl`。
+
+**教训**：拆文件时必须查双向依赖，不能只看"文件变小了"。
+
+### 2.3 DTS 结构（最终版）
+
+```
+dt/rk3588-hz-evm-rk3588.dts              62 行 · 板级身份 + include（叶子）
+dt/rk3588-hz-evm-rk3588-pmic.dtsi        360 行 · 电源域
+dt/rk3588-hz-evm-rk3588-peripherals.dtsi 398 行 · 外设域
+dt/rk3588-hz-evm-rk3588-pinctrl.dtsi     48 行 · 板级 pin 组
+```
+
+上游先例：`rk3588-edgeble-neu6a-io.dts` include 3 个 dtsi。每板 include 的
+dtsi 数量分布 `{1:188, 2:12, 3:5}`，我们 3 个，在上限内。
+
+---
+
+## 3. 第三轮：外部审查交叉核对（提交 `105b86f`）
+
+主人转来一份外部审查，**没有照单全收，逐条实证**，4 条里只有 2 条真问题：
+
+### 真问题 1（已修）：hdmi1_sound 缺 i2s6_8ch
+
+`hdmi1_sound` 在 `rk3588-extra.dtsi:10`，CPU DAI 是 `&i2s6_8ch`（:22）。
+本板开了 sound 没开 DAI，simple-audio-card 会 defer probe 永远挂起。
+上游 coolpi-cm5-evb / armsom-w3 开 sound 时都配了 `&i2s6_8ch { status="okay" }`。
+已补，与 hdmi0_sound + i2s5_8ch 对称。
+
+### 真问题 2（已修文档）：README avdd 表述矛盾
+
+README 说 "Bringing 750000uV into 837500uV" 是 PMIC boot value、not dts-fixable。
+**错**。DTS 里 `regulator-min/max = <837500>`，内核**主动**把 rail 从 750mV 拉到
+837.5mV。上游 evb1 用 750000 且挂在 nldo-reg4（本板 nldo-reg3）。
+无原理图，**没改电压**，只把 README 改成准确表述 + 标注待原理图核实。
+837.5 比 750 高 11.7%，AVDD 模拟供电，**量产前必须和原理图对一下**。
+
+### 驳回 1：extcon 那条 — 依据错，结论也错
+
+审查者说"上游 EVB 带 `extcon = <&usb2phy0>`"。RK3588 全树**不存在**这个属性，
+只在 rk3399 有。上游 `rk3588-coolpi-cm5-genbook.dts` 就是
+`dr_mode="peripheral"` 且不配 extcon/role-switch。本板固定 gadget 口，写法合法。
+
+### 驳回 2：README DDR 措辞 — 已经是对的
+
+README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
+
+### 清理项：CONFIG_FASTBOOT_BUF_ADDR
+
+`FASTBOOT_BUF_ADDR=0xc00800` 与 `SYS_LOAD_ADDR` 相同，但
+`# CONFIG_USB_FUNCTION_FASTBOOT is not set` → 死配置。删掉（rock-5b 也没设）。
+
+---
+
+## 4. 第一轮审查的三处误判（已推翻）
+
+我最初基于源码推断的三条结论**全是错的**，查证后推翻：
+
+1. **KERNELPATCHDIR="rk35xx-current" 是对的**。`lib/tools/patching.py:84` 把
+   `PATCH_DIRS_TO_APPLY` 展开成两个 root dir；manifest 从 root dir 找，
+   patch 文件也从 root dir 找。CI 的 `cp -r patch armbian-build/` 让 overlay
+   落到 `$SRC/patch/kernel/rk35xx-current`，机制通。
+
+2. **rk8602 主线有驱动**：`drivers/regulator/fan53555.c` 的 of_device_id 里有
+   `rockchip,rk8602`。rk8603 主线确实没有，但本板 DTS 用双 compatible 兜底，
+   落到 rk8602 驱动，有效。
+
+3. **RK806 regulator 匹配的是节点名**（`dcdc-reg1`），不是 `regulator-name` 属性。
+   `rk808-regulator.c:128` 的 `RK806_REGULATOR` 宏里 `.of_match = of_match_ptr(_name)`，
+   `_name` 传的是 `"dcdc-reg1"` 这类字符串。
+
+**教训**：按文件名 grep 驱动会漏（fan53555.c 里藏着 rk8602）；推断 of_match
+语义前必须看宏展开。
+
+---
+
+## 5. 检查工具链
+
+三个静态检查脚本已入库 `tools/`，不依赖 dtc、不需要内核树：
+
+| 文件 | 作用 |
+|---|---|
+| `tools/dts_lint.py` | 一键入口 |
+| `tools/dts_check.py` | 结构层：label 解析、重复 label、括号配对、引脚冲突、引脚+func 与上游归属比对、供电链、disabled 误用 |
+| `tools/dts_binding_check.py` | 语义层：pinctrl-names 合法性、重复属性、disabled supply |
+
+关键设计：
+- **先展开 `#include` 再检查**（DTS 预处理后是单一命名空间，逐文件查全是假阳性）
+- `--fetch-ref` 从零拉上游参考集（带 429 退避重试）；参考集也可直接用仓库内
+  `tools/dts-ref/`（270KB，零网络）
+- `--ref` 指向不存在目录时 hard error 退出，不给假阳性报告
+
+**CI 集成**：`.github/workflows/dts-lint.yml` 秒级 lint，paths 只覆盖
+`patch/kernel/**/dt/**`、`tools/**`、自身。build.yml 的 paths 收窄到自身，
+避免改 lint workflow 也触发 1.5h 全量构建。
+
+**脚本自身踩过的坑**（不修就是假阳性满天飞）：
+1. `RE_LABEL_DEF` 缺 `re.M` → 上游 label 收集到 0 个
+2. `RE_PHANDLE` 贪婪匹配 `<...>` → 多 phandle 列表只捕获最后一个
+3. `rockchip,pins` 多行合并遇夹在中间的注释行就断 → 上游 341 个文件全是这种写法
+4. `disabled` 检测不跟踪作用域 → status 全误记到上一个节点
+5. 块深度计算：`&cpu_l0 { cpu-supply = <&x>; };` 一行闭合时，起始行的 `{` 必须计入
+6. 重复属性检测要限定最外层（`before == 1`），否则子节点属性算到父块
+7. `--ref` 存在性检查跑在 `--fetch-ref` 之前 → 新目录永远建不出来
+8. `load_upstream()` 只扫 `<ref>/b-*.h`，漏了 `inc/dt-bindings/**/*.h` → CRU 时钟宏没加载
+
+---
+
+## 6. 查过后确认「本板是对的」（别再怀疑）
+
+- **hdmirx_hpd**：官方 nanopc-t6 用**同样的 GPIO1_PD5 + GPIO_ACTIVE_LOW**，
+  只是 pin 组名叫 `hdmirx_hpd`。本板改名对齐，写法本身没错。
+- **一个状态名对应多个 pin 组**是标准做法（上游 `spi2` 就是
+  `pinctrl-0 = <&spi2m2_cs0 &spi2m2_cs1 &spi2m2_pins>` + `pinctrl-names = "default"`）。
+- **引脚占用表**（完整算出 53 根）：**无冲突**。
+- **i2s5/i2s7 启用但不配 pinctrl-0 是对的**：HDMI 音频走内部 DAI，官方板也只写 status。
+- **3 个无消费者的 fixed regulator**（`vcc3v3_mini_pcie`、`vcc_usbhub_rst`、
+  `vcc2v8_mipicsi`）是 BSP 遗留，**不要删**——`vcc_usbhub_rst` 控制 GL852G USB hub
+  复位，硬件真实存在，只是驱动侧没接上。已在 dtsi 里加注释说明。
+- **改名后无旧名字残留**；README 里那处 `pcie2x1l1_pins` 是历史说明，正确。
+- **根块用 `/ { ... };`**（上游 `rk3588-base.dtsi:16`、`rk3588-extra.dtsi:9` 同款），
+  预处理会合并多个根块，**不要**用 `& {` 或 `&{/}`。
+
+---
+
+## 7. CI 验证记录
+
+| run | 提交 | workflow | 耗时 | 结果 |
+|---|---|---|---|---|
+| 47646953225 | 0cab967 | build | 1h40m | ✅ success |
+| 47647896879 | 957f5a4 | build | 1h07m | ✅ success |
+| 47659357822 | 1c566d8 | build（分支） | 1h21m | ✅ success |
+| 47667694276 | 1c566d8 | build | 1h11m | ✅ success |
+| 47741090069 | d44fffc | build | 1h26m | ✅ success |
+| 47741090152 | d44fffc | lint | — | ❌ failure（HTTP 429） |
+| 47742380489 | d11c0c9 | lint | — | ✅ success |
+| 47762320450 | 105b86f | lint | — | ✅ success |
+| 47762320610 | 105b86f | build | 1h29m | ✅ success |
+
+**CI 日志关键证据**（比看绿灯更硬）：
+- `ROCKCHIP_TPL=.../rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin`
+  → binman 实际输入就是 2133MHz blob
+- `DTC arch/arm64/boot/dts/rockchip/rk3588-hz-evm-rk3588.dtb` → 拆分后的内核 DTS 编译通过
+- `INSTALL .../dtbs/rockchip/rk3588-hz-evm-rk3588.dtb` [97K] → dtb 进入内核产物
+- `OK: LPDDR4X @ 2133MHz confirmed` → 参数断言在 CI 里跑过
+- `Armbian Bare DT auto-patch │ rk3588-hz-evm-rk3588-pmic.dtsi` → .dtsi 被复制
+
+**注意**：这环境访问 GitHub release 资产 CDN 会 TLS handshake timeout，
+`gh release download` 也失败。产物本身没问题，是本机网络问题。
+
+---
+
+## 8. 待办（需要原理图或硬件才能定）
+
+| 项 | 说明 | 阻塞原因 |
+|---|---|---|
+| avdd_0v75_s0 电压 | 837.5 mV vs 750 mV，差 11.7% | 需原理图确认 AVDD rail |
+| pcie3x4 启用 | PERST# 极性 / slot 接线 / 3.3V 使能 GPIO | 需底板原理图 |
+| gmac1 启用 | PHY 地址未确认 | 需底板原理图 |
+| es8388 / sound 启用 | codec I2C 读不到 | 需硬件排查 |
+| pcf8563 RTC 启用 | probe write error | 需硬件排查 |
+| 2133MHz DDR 实测 | 颗粒/PCB 能否扛住 | 需目标硬件 |
+| vcc_usbhub_rst 接线 | GL852G hub 复位 GPIO 没接上驱动 | 需底板原理图 |
