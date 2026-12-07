@@ -83,6 +83,21 @@
 		regulator-max-microvolt = <3300000>;
 	};
 
+	/* 4G module disable (net 4G_DISABLE_L, schematic-verified 2026-12-07).
+	 * Active-low: the module is enabled by pulling this low.
+	 */
+	vcc3v3_4g_disable: vcc3v3-4g-disable {
+		compatible = "regulator-fixed";
+		enable-active-low;
+		gpio = <&gpio1 RK_PB0 GPIO_ACTIVE_LOW>;
+		regulator-name = "vcc3v3_4g_disable";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-boot-on;
+		regulator-always-on;
+		status = "okay";
+	};
+
 	/* 5 V rail for the USB host ports */
 	vcc5v0_host: vcc5v0-host {
 		compatible = "regulator-fixed";

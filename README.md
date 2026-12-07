@@ -301,6 +301,11 @@ dtc** — `build.yml` runs the real compiler during the kernel build.
   `es8388` codec (addr 0x11 confirmed), `pcf8563` RTC (I2C6, addr 0x51 confirmed),
   and `pcie3x4` (PERST# polarity confirmed against the schematic;
   `PCIE30X4_RST` net exists, GPIO4_PB6 ACTIVE_HIGH matches the BSP).
+  `hdmiin-sound` (HDMI-RX audio card) is also present but disabled: the
+  `rockchip,hdmi` sound-card binding is BSP-side, needs a mainline check
+  before enabling. New this round: `vcc3v3_4g_disable` (GPIO1_PB0,
+  net `4G_DISABLE_L`), the sound node's ADC polling + play/pause key,
+  and sdmmc `max-frequency = <150000000>`.
 - `pcie2x1l1` (PCIe 2.0 x1, PHY = `combphy2_psu`) uses the upstream pin groups
   `pcie2_1_rst` / `pcie3_reset` and `reset-gpios = <&gpio4 RK_PA2 …>`, matching
   upstream `rk3588-evb1-v10.dts`. An earlier version of this DTS defined its own

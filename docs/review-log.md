@@ -272,3 +272,42 @@ README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
 **BSP 的 `vcc_4g_rst` 与 `vcc_usbhub_rst` 同名节点名**（`vcc-usbhub-rst`）但
 label 不同，能编译。GPIO4_PA2 在 BSP 里同时是 mini-PCIe 使能和 4G 复位 ——
 mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根脚**。
+
+---
+
+## 9. BSP → mainline 完整对照（2026-12-07）
+
+逐项核对 `docs/bsp-dts/HZ-EVM-RK3588.dtsi`（1629 行）与 mainline DTS 的差异：
+
+### 已补齐（本轮新增）
+
+| 项 | BSP | mainline 处理 |
+|---|---|---|
+| `vcc3v3_4g_disable` | GPIO1_PB0 ACTIVE_LOW, 3.3V | **新增**（net `4G_DISABLE_L` 网表核实） |
+| sound 节点 ADC 轮询 + 按键 | `keyup-threshold-microvolt` / `poll-interval` / `play-pause-key` | **补入** es8388_sound 节点 |
+| `hdmiin-sound` | `rockchip,hdmi` + hdmirx 声卡 | **新增 disabled**（binding 为 BSP 侧，需 mainline 核实后再启用；label 用 mainline 的 `hdmi_receiver`） |
+| sdmmc max-frequency | 150MHz | **补入** |
+
+### 核对一致，无需动
+
+- gmac0/gmac1：phy-mode / reset-gpio（GPIO3_PB2/PB7）/ reset-delays / tx_delay / PHY 地址 —— 逐字一致
+- es8388：地址 0x11、I2C7、clocks/assigned-clocks —— 一致（mainline 用 `&cru I2S0_8CH_MCLKOUT`，BSP 用 `&mclkout_i2s0`，同一时钟提供者）
+- pcf8563：I2C6 @0x51 —— 一致
+- uart0/uart7/uart8：pinctrl 组与 BSP 完全一致（uart2 是 mainline 调试串口，BSP 不动）
+- USB：u2phy0/1/2/3、usbdp_phy0/1 lane-mux、host0/1 —— 一致
+- hdmirx：GPIO1_PD5（net `HDMIIRX_DET_L` 网表核实）+ pinctrl hdmirx_hpd —— 一致（mainline 属性名 `hpd-gpios`，BSP 的 `hdmirx-det-gpios` 是 vendor 名，不换）
+- PCIe：pcie2x1l1 mainline 已启用（BSP 反而全关，mainline 领先）；pcie3x4 reset GPIO4_PB6 + vpcie3v3-supply 一致
+- 电源树：vcc12v_dcin / vcc5v0_sys / vcc_1v1_nldo_s3 / vcc5v0_host / vcc3v3_pcie30 / vcc_usbhub_rst(GPIO3_PC5) / vcc2v8_mipicsi(GPIO2_PC4) / rk8602+rk8603 CPU buck / NPU buck —— 全部一致
+- wdt / i2s5/6/7 / vop / vp0/vp1 —— 一致
+
+### 有意不加（无网表证据或 vendor-only）
+
+| 项 | 不加的原因 |
+|---|---|
+| hdmi0/hdmi1 `enable-gpios`（GPIO3_PD0 / GPIO4_PA5） | 网表中无 HDMI TX enable net，是核心板级信号；mainline 不设也工作 |
+| `hdmirx-det-gpios` 改名 | mainline binding 用 `hpd-gpios`，已正确 |
+| pcie20/pcie30_avdd* 固定电源 | 无消费者引用；BSP 自己把所有 PCIe 控制器都关了，mainline 的 pcie2x1l1 不需要它们 |
+| wireless_bt / wireless_wlan | 网表无 WiFi/BT net；BSP 也是 disabled |
+| `vcc_3v3_sd_s0` 空节点 | mainline sdmmc 用 RK806 的 `vcc_3v3_s3`，等价 |
+| sdio 节点 | BSP 的 `sdiom0_pins` label 在 mainline pinctrl 不存在，加了编译不过 |
+| can0/can1 节点 | netlist 证实 CAN0/CAN1 都上板（CAN0/1_TX/RX + CANH/CANL），但 mainline 的 `can0`/`can1` label 与 `rockchip,rk3588-canfd` binding 未经编译验证，贸然加会 "Label not found" —— 注释已更新，留待 CAN bring-up 时用上游 binding + can0m0_pins/can1m1_pins 加回 |

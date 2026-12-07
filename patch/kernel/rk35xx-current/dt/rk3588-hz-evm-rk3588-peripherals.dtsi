@@ -42,8 +42,35 @@
 		io-channels = <&saradc 3>;
 		io-channel-names = "adc-detect";
 		hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>;
+		/* BSP extras: ADC polling and the play/pause button. */
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+		play-pause-key {
+			label = "playpause";
+			linux,code = <KEY_PLAYPAUSE>;
+			press-threshold-microvolt = <2000>;
+		};
 		pinctrl-names = "default";
 		pinctrl-0 = <&hp_det>;
+	};
+
+	/* HDMI-RX sound card (BSP hdmiin-sound). The hdmirx receiver and
+	 * i2s7_8ch are enabled above; this node completes the audio path.
+	 * Left disabled for the conservative bring-up: the "rockchip,hdmi"
+	 * sound-card binding is BSP-side and still needs a mainline binding
+	 * check before enabling. Flip status once verified.
+	 */
+	hdmiin_sound: hdmiin-sound {
+		compatible = "rockchip,hdmi";
+		rockchip,mclk-fs = <128>;
+		rockchip,format = "i2s";
+		rockchip,bitclock-master = <&hdmi_receiver>;
+		rockchip,frame-master = <&hdmi_receiver>;
+		rockchip,card-name = "rockchip,hdmiin";
+		rockchip,cpu = <&i2s7_8ch>;
+		rockchip,codec = <&hdmi_receiver 0>;
+		rockchip,jack-det;
+		status = "disabled";
 	};
 
 	hdmi0-con {
@@ -394,6 +421,7 @@
 
 &sdmmc {
 	bus-width = <4>;
+	max-frequency = <150000000>;
 	cap-mmc-highspeed;
 	cap-sd-highspeed;
 	disable-wp;
@@ -480,8 +508,11 @@
 
 /* ===== CAN =====
  *
- * Mainline has no BSP-specific can0/can1 nodes (rockchip,can-2.0);
- * referencing them fails with "Label or path can0 not found". Left out to
- * get mainline running. Bringing CAN back means using the upstream
- * rockchip,rk3588-canfd binding and working out the pins and clocks.
+ * The board wires BOTH CAN controllers (netlist: CAN0_TX/RX, CAN1_TX/RX,
+ * CANH0/CANL0, CANH1/CANL1, VCC5V_CAN). The BSP dts enables both with
+ * the vendor "rockchip,can-2.0" binding and assigned clocks.
+ * Left out of mainline because the can0/can1 labels and the
+ * rockchip,rk3588-canfd binding still need a compile check against the
+ * target kernel. Re-add with the upstream binding + can0m0_pins /
+ * can1m1_pins when CAN is brought up.
  */
