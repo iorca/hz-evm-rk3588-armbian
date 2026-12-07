@@ -15,21 +15,35 @@
 	/* The sound card is disabled together with the es8388 codec and the
 	 * I2S controller; see the audio section below.
 	 */
+	/* Jack detection (verified against the eval board schematic 2026-12-07):
+	 * the board wires BOTH HP-DET-GPIO (GPIO0_PD3) and
+	 * SARADC_VIN3_HP_HOOK (saradc channel 3). The BSP dts drives both.
+	 * No hp-con net exists on this board, so no hp-con-gpio.
+	 * Uses rockchip,multicodecs-card (like the BSP) since simple-audio-card
+	 * cannot express jack detection at all.
+	 */
 	sound {
-		compatible = "simple-audio-card";
+		compatible = "rockchip,multicodecs-card";
 		status = "disabled";
-		simple-audio-card,format = "i2s";
-		simple-audio-card,name = "HZ-EVM-ES8388";
-		simple-audio-card,mclk-fs = <256>;
-
-		simple-audio-card,cpu {
-			sound-dai = <&i2s0_8ch>;
-		};
-
-		simple-audio-card,codec {
-			sound-dai = <&es8388>;
-			system-clock-frequency = <12288000>;
-		};
+		rockchip,card-name = "rockchip-es8388";
+		rockchip,format = "i2s";
+		rockchip,mclk-fs = <256>;
+		rockchip,cpu = <&i2s0_8ch>;
+		rockchip,codec = <&es8388>;
+		rockchip,audio-routing =
+			"Headphone", "LOUT1",
+			"Headphone", "ROUT1",
+			"Speaker", "LOUT2",
+			"Speaker", "ROUT2",
+			"LINPUT1", "Main Mic",
+			"LINPUT2", "Main Mic",
+			"RINPUT1", "Headset Mic",
+			"RINPUT2", "Headset Mic";
+		io-channels = <&saradc 3>;
+		io-channel-names = "adc-detect";
+		hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
 	};
 
 	hdmi0-con {
