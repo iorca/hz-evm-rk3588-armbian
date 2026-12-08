@@ -259,29 +259,51 @@ jobs:
           chmod +x /tmp/pack-tools/afptool /tmp/pack-tools/img_maker
 
           # img_maker needs libcrypto.so.1.0.0 (OpenSSL 1.0 ABI). Ubuntu 24.04
-          # runner only ships OpenSSL 3 — a symlink is NOT enough (symbol
-          # mismatch -> "error while loading shared libraries" -> exit 127,
-          # observed in runs #39/#40). Fetch the real 1.0.0 lib from the Ubuntu
-          # archive pool (append-only, keeps every historical release).
+          # runners only ship OpenSSL 3 — a symlink is NOT enough (symbol
+          # mismatch -> exit 127, runs #39/#40). Fetch the real 1.0.0 lib
+          # from an Ubuntu archive pool (append-only, keeps every release).
+          # Every failure path below emits a ::error:: annotation so the
+          # failing command is named even without reading the full log.
           OPENSSL1=/tmp/openssl1.0
           mkdir -p "${OPENSSL1}"
-          OPENSSL_POOL="http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/"
-          OPENSSL_DEB=$(curl -fsSL "${OPENSSL_POOL}" | grep -oE 'libssl1\.0\.0_[^"]*_amd64\.deb' | sort -u | head -1)
-          if [ -z "${OPENSSL_DEB}" ]; then
-            echo "::error::libssl1.0.0 not found in ${OPENSSL_POOL}"
+          FOUND=""
+          for POOL in \
+            "http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/" \
+            "http://security.ubuntu.com/ubuntu/pool/main/o/openssl/" \
+            "http://mirrors.kernel.org/ubuntu/pool/main/o/openssl/"; do
+            echo "Scanning ${POOL}"
+            DEB=$(curl -fsSL --max-time 60 "${POOL}" 2>/dev/null | grep -oE 'libssl1\.0\.0_[^"]*_amd64\.deb' | sort -u | head -1 || true)
+            if [ -n "${DEB}" ]; then FOUND="${POOL}${DEB}"; break; fi
+          done
+          if [ -z "${FOUND}" ]; then
+            echo "::error::libssl1.0.0 deb not found in any Ubuntu pool mirror"
             exit 1
           fi
-          echo "Fetching ${OPENSSL_DEB}"
-          curl -fsSL "${OPENSSL_POOL}${OPENSSL_DEB}" -o /tmp/libssl1.0.0.deb
+          echo "Downloading ${FOUND}"
+          curl -fsSL --max-time 120 "${FOUND}" -o /tmp/libssl1.0.0.deb
           dpkg -x /tmp/libssl1.0.0.deb "${OPENSSL1}"
+          if [ ! -f "${OPENSSL1}/usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0" ]; then
+            echo "::error::libcrypto.so.1.0.0 missing after extracting ${FOUND}"
+            exit 1
+          fi
           export LD_LIBRARY_PATH="${OPENSSL1}/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+          echo "== img_maker library resolution =="
+          ldd /tmp/pack-tools/img_maker || true
 
           # Pack
           cd "${PACK_DIR}"
           echo "== afptool =="
-          /tmp/pack-tools/afptool -pack . update_tmp.img
+          if ! /tmp/pack-tools/afptool -pack . update_tmp.img > /tmp/afptool.log 2>&1; then
+            echo "::error::afptool -pack failed; output tail:"
+            tail -15 /tmp/afptool.log | sed 's/^/    /'
+            exit 1
+          fi
           echo "== img_maker =="
-          /tmp/pack-tools/img_maker -rk3588 Image/MiniLoaderAll.bin 1 0 0 update_tmp.img update.img
+          if ! /tmp/pack-tools/img_maker -rk3588 Image/MiniLoaderAll.bin 1 0 0 update_tmp.img update.img > /tmp/img_maker.log 2>&1; then
+            echo "::error::img_maker failed; output tail:"
+            tail -15 /tmp/img_maker.log | sed 's/^/    /'
+            exit 1
+          fi
 
           ls -lh update.img
           cp update.img armbian-build/output/images/Armbian-update.img
