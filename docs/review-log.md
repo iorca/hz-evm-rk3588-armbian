@@ -383,3 +383,23 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 - eMMC 健康：HS400 正常，C9C761 116GiB（美光），root mmcblk0p8 正常挂载
 - hdmirx (fdee0000) probe ok，hdmiin-sound 声卡 card0 注册成功（厂商 binding 工作）
 - ALSA 列表只有 hdmiin/hdmi0/hdmi1 —— es8388 声卡因 I2C 失败不在列
+
+---
+
+## 13. 重启验证（2026-12-08）
+
+主人手动重启，完整日志确认：
+
+| 项 | 日志 | 结论 |
+|---|---|---|
+| DDR v1.24 | `DDR a4ba73facc fwver: v1.24` + `LPDDR4X, 2112MHz` 四通道训练成功 | 官方 bin 工作，2112MHz 稳定 |
+| mainline 链 | `U-Boot SPL 2026.07` + `BL31 v2.3-868` + `U-Boot 2026.07` | SPL+ATF+U-Boot 同源自洽 |
+| gmac0 PHY | `PHY [stmmac-0:01] driver [Generic PHY]` + MAC `26:a2:b8:e6:e6:97` | PHY0@1 地址对，MAC 自动注入 |
+| gmac1 | `Node '/ethernet@fe1c0000' status is 'disabled', skipping` | DTS 正确跳过 |
+| root | `mmcblk0p2` + `root=UUID=6b222d06` | SD 启动 |
+| eMMC | `mmcblk1: C9C761 116 GiB` | 识别但没用作 root |
+| watchdog | `watchdog: watchdog0: watchdog did not stop!` | reboot 时没停，已知噪音 |
+| OP-TEE | `WARNING: No OPTEE provided` | mainline 不带 OP-TEE，预期 |
+| 完整启动 | systemd → graphical.target → login | 系统完全工作 |
+
+**结论**：重启后正常启动，mainline 链自洽，DDR v1.24@2112MHz 稳定。
