@@ -254,14 +254,22 @@ jobs:
           printf '# NAME\t\tRelative path\npackage-file\tpackage-file\nbootloader\tImage/MiniLoaderAll.bin\nparameter\tparameter\nrootfs\t\tImage/rootfs.img\n' > "${PACK_DIR}/package-file"
           cp "${PACK_DIR}/parameter.txt" "${PACK_DIR}/parameter"
 
-          # Download pack tools
-          git clone --depth 1 https://github.com/radxa/rockchip-pack-tools.git /tmp/pack-tools
+          # Pack tools are VENDORED (tools/rockchip-pack/) — do NOT git clone
+          # radxa/rockchip-pack-tools: Actions runners hit anonymous-git 403
+          # (shared IP rate limit), observed in run #41 ("curl: (22) ... 403"
+          # right after "Cloning into '/tmp/pack-tools'").
+          PACK_BIN="${GITHUB_WORKSPACE}/tools/rockchip-pack"
+          cp "${PACK_BIN}/afptool" "${PACK_BIN}/img_maker" /tmp/pack-tools/
           chmod +x /tmp/pack-tools/afptool /tmp/pack-tools/img_maker
+          if [ ! -x /tmp/pack-tools/img_maker ]; then
+            echo "::error::vendored pack tools missing or not executable"
+            exit 1
+          fi
 
           # img_maker needs libcrypto.so.1.0.0 (OpenSSL 1.0 ABI). Ubuntu 24.04
           # runners only ship OpenSSL 3 — a symlink is NOT enough (symbol
           # mismatch -> exit 127, runs #39/#40). Fetch the real 1.0.0 lib
-          # from an Ubuntu archive pool (append-only, keeps every release).
+          # from an archive pool (append-only, keeps every release).
           # Every failure path below emits a ::error:: annotation so the
           # failing command is named even without reading the full log.
           OPENSSL1=/tmp/openssl1.0
@@ -270,9 +278,10 @@ jobs:
           for POOL in \
             "http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/" \
             "http://security.ubuntu.com/ubuntu/pool/main/o/openssl/" \
+            "http://deb.debian.org/debian/pool/main/o/openssl/" \
             "http://mirrors.kernel.org/ubuntu/pool/main/o/openssl/"; do
             echo "Scanning ${POOL}"
-            DEB=$(curl -fsSL --max-time 60 "${POOL}" 2>/dev/null | grep -oE 'libssl1\.0\.0_[^"]*_amd64\.deb' | sort -u | head -1 || true)
+            DEB=$(curl -fsSL --max-time 60 "${POOL}" 2>/dev/null | grep -oE 'libssl1\.0\.[0-2][^"]*_amd64\.deb' | sort -u | head -1 || true)
             if [ -n "${DEB}" ]; then FOUND="${POOL}${DEB}"; break; fi
           done
           if [ -z "${FOUND}" ]; then
