@@ -258,16 +258,29 @@ jobs:
           git clone --depth 1 https://github.com/radxa/rockchip-pack-tools.git /tmp/pack-tools
           chmod +x /tmp/pack-tools/afptool /tmp/pack-tools/img_maker
 
-          # img_maker needs libcrypto.so.1.0.0 (old OpenSSL); symlink from system lib
-          if [ ! -f /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 ]; then
-            ln -s /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 2>/dev/null || \
-            ln -s /lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 2>/dev/null || \
-            true
+          # img_maker needs libcrypto.so.1.0.0 (OpenSSL 1.0 ABI). Ubuntu 24.04
+          # runner only ships OpenSSL 3 — a symlink is NOT enough (symbol
+          # mismatch -> "error while loading shared libraries" -> exit 127,
+          # observed in runs #39/#40). Fetch the real 1.0.0 lib from the Ubuntu
+          # archive pool (append-only, keeps every historical release).
+          OPENSSL1=/tmp/openssl1.0
+          mkdir -p "${OPENSSL1}"
+          OPENSSL_POOL="http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/"
+          OPENSSL_DEB=$(curl -fsSL "${OPENSSL_POOL}" | grep -oE 'libssl1\.0\.0_[^"]*_amd64\.deb' | sort -u | head -1)
+          if [ -z "${OPENSSL_DEB}" ]; then
+            echo "::error::libssl1.0.0 not found in ${OPENSSL_POOL}"
+            exit 1
           fi
+          echo "Fetching ${OPENSSL_DEB}"
+          curl -fsSL "${OPENSSL_POOL}${OPENSSL_DEB}" -o /tmp/libssl1.0.0.deb
+          dpkg -x /tmp/libssl1.0.0.deb "${OPENSSL1}"
+          export LD_LIBRARY_PATH="${OPENSSL1}/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 
           # Pack
           cd "${PACK_DIR}"
+          echo "== afptool =="
           /tmp/pack-tools/afptool -pack . update_tmp.img
+          echo "== img_maker =="
           /tmp/pack-tools/img_maker -rk3588 Image/MiniLoaderAll.bin 1 0 0 update_tmp.img update.img
 
           ls -lh update.img
