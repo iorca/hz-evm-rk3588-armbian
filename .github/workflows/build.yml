@@ -211,8 +211,7 @@ jobs:
             Armbian image for HZ-EVM-RK3588 (Rockchip RK3588), branch `${{ github.event.inputs.branch || 'current' }}`,
             release `${{ github.event.inputs.release || 'noble' }}`, minimal `${{ github.event.inputs.minimal || 'false' }}`.
 
-            Flash the `.img.xz` to an SD card with balenaEtcher / `armbian-install`, or write it
-            to eMMC via the vendor loader.
+            Flash the `.img.xz` to an SD card with balenaEtcher / `armbian-install`.
 
             **SD boot from vendor system**: Armbian's `.img` has GPT at LBA0, but
             the Rockchip ROM falls back to scanning 0x800000 for a FIT — SD boot
