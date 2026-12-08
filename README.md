@@ -7,6 +7,18 @@ This repo contains **only the board overlay** — `config/` and `patch/` — plu
 GitHub Actions workflow that clones `armbian/build`, injects these files, and builds
 the image. It does **not** fork or vendor the whole Armbian tree.
 
+## SD boot (alongside vendor eMMC system)
+
+Armbian's `.img` has GPT at LBA0, which the Rockchip ROM cannot parse as
+IDB — SD boot falls back to eMMC and loops. To boot Armbian from SD:
+
+1. Flash vendor `MiniLoaderAll.bin` to SD LBA0 (vendor IDB + self-consistent chain)
+2. Flash Armbian `.img.xz` rootfs to SD (remaining sectors)
+3. Boot, interrupt U-Boot, TFTP-load `Image` + `rk3588-hz-evm-rk3588.dtb`
+4. `booti 0x40080000 - 0x48000000`
+
+Full procedure: `docs/sd-boot-guide.md`.
+
 ## Layout
 
 ```
