@@ -259,6 +259,7 @@ jobs:
           # (shared IP rate limit), observed in run #41 ("curl: (22) ... 403"
           # right after "Cloning into '/tmp/pack-tools'").
           PACK_BIN="${GITHUB_WORKSPACE}/tools/rockchip-pack"
+          mkdir -p /tmp/pack-tools
           cp "${PACK_BIN}/afptool" "${PACK_BIN}/img_maker" /tmp/pack-tools/
           chmod +x /tmp/pack-tools/afptool /tmp/pack-tools/img_maker
           if [ ! -x /tmp/pack-tools/img_maker ]; then
