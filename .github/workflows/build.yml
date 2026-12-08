@@ -201,6 +201,70 @@ jobs:
           fi
           echo "found: $files"
 
+      # Build a Rockchip update.img (RKDevTool line-flashable) from the
+      # built .img. Uses radxa/rockchip-pack-tools (afptool + img_maker,
+      # Linux binaries) to pack the same format as vendor update.img.
+      - name: Build update.img for eMMC line flash
+        run: |
+          set -euo pipefail
+          PACK_DIR="armbian-build/output/update-pack"
+          mkdir -p "${PACK_DIR}/Image"
+
+          # Extract parts from the built .img.xz
+          IMG_XZ=$(ls armbian-build/output/images/*.img.xz | head -1)
+          IMG="${PACK_DIR}/armbian.img"
+          xz -dc "${IMG_XZ}" > "${IMG}"
+
+          # bootloader (mainline FIT @ 0x800000, 1MB)
+          dd if="${IMG}" of="${PACK_DIR}/Image/MiniLoaderAll.bin" bs=1M skip=8 count=1
+          # rootfs (LBA 557056 = 272MB, 3143MB)
+          dd if="${IMG}" of="${PACK_DIR}/Image/rootfs.img" bs=1M skip=272 count=3143
+
+          # parameter.txt from Armbian GPT
+          python3 - <<'PY'
+          import struct
+          img = open("armbian-build/output/update-pack/armbian.img", "rb")
+          img.seek(512)
+          hdr = img.read(512)
+          ent_lba = struct.unpack_from("<Q", hdr, 72)[0]
+          num_ent = struct.unpack_from("<I", hdr, 80)[0]
+          ent_sz = struct.unpack_from("<I", hdr, 84)[0]
+          img.seek(ent_lba * 512)
+          entries = img.read(num_ent * ent_sz)
+          lines = [
+              "FIRMWARE_VER: 1.0", "MACHINE_MODEL: RK3588", "MACHINE_ID: 007",
+              "MANUFACTURER: RK3588", "MAGIC: 0x5041524B", "ATAG: 0x00200800",
+              "MACHINE: 0xffffffff", "CHECK_MASK: 0x80", "PWR_HLD: 0,0,A,0,1", "TYPE: GPT",
+              "CMDLINE: mtdparts=rk29xxnand:0x00080000@0x00008000(bootfs),0x0061F800@0x00088000(rootfs)",
+          ]
+          for i in range(num_ent):
+              ent = entries[i*ent_sz:(i+1)*ent_sz]
+              if ent[0:16] == b"\x00"*16: continue
+              name = ent[0x38:0x38+72].decode("utf-16-le").rstrip("\x00")
+              guid = ent[0x10:0x20]
+              uuid_str = "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x" % (
+                  guid[3],guid[2],guid[1],guid[0],guid[5],guid[4],guid[7],guid[6],
+                  guid[8],guid[9],guid[10],guid[11],guid[12],guid[13],guid[14],guid[15])
+              if name == "rootfs": lines.append("uuid:rootfs=" + uuid_str)
+              elif name == "bootfs": lines.append("uuid:boot=" + uuid_str)
+          open("armbian-build/output/update-pack/parameter.txt", "w").write("\n".join(lines) + "\n")
+          PY
+
+          # package-file
+          printf '# NAME\t\tRelative path\npackage-file\tpackage-file\nbootloader\tImage/MiniLoaderAll.bin\nparameter\tparameter.txt\nrootfs\t\tImage/rootfs.img\n' > "${PACK_DIR}/package-file"
+
+          # Download pack tools
+          git clone --depth 1 https://github.com/radxa/rockchip-pack-tools.git /tmp/pack-tools
+          chmod +x /tmp/pack-tools/afptool /tmp/pack-tools/img_maker
+
+          # Pack
+          cd "${PACK_DIR}"
+          /tmp/pack-tools/afptool -pack . update_tmp.img
+          /tmp/pack-tools/img_maker -rk3588 Image/MiniLoaderAll.bin 1 0 0 update_tmp.img update.img
+
+          ls -lh update.img
+          cp update.img armbian-build/output/images/Armbian-update.img
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -222,9 +286,14 @@ jobs:
             2. Flash Armbian `.img.xz` to SD (Rufus / dd)
             3. Boot — ROM skips eMMC (erased), loads mainline chain from SD
             See `docs/sd-boot-guide.md` for the full procedure.
+
+            **eMMC line flash**: `Armbian-update.img` is a Rockchip update.img
+            packable by RKDevTool / upgrade_tool. Flash to eMMC via
+            "Upgrade to eMMC" in RKDevTool, or `upgrade_tool uf Armbian-update.img`.
           files: |
             armbian-build/output/images/*.img.xz
             armbian-build/output/images/*.img.txt
+            armbian-build/output/images/Armbian-update.img
           fail_on_unmatched_files: true
           prerelease: false
           draft: false
