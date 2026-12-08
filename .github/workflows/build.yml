@@ -201,93 +201,6 @@ jobs:
           fi
           echo "found: $files"
 
-      # Build a Rockchip update.img (RKDevTool line-flashable) from the
-      # built .img. Uses vendor SDK's afptool + rkImageMaker (statically
-      # linked, no libcrypto dependency) to pack the same format as vendor
-      # update.img.
-      - name: Build update.img for eMMC line flash
-        run: |
-          set -euo pipefail
-          PACK_DIR="/tmp/update-pack"
-          mkdir -p "${PACK_DIR}/Image"
-
-          # Extract parts from the built .img.xz
-          IMG_XZ=$(ls armbian-build/output/images/*.img.xz | head -1)
-          IMG="${PACK_DIR}/armbian.img"
-          xz -dc "${IMG_XZ}" > "${IMG}"
-
-          # bootloader (mainline FIT @ 0x800000, 1MB)
-          dd if="${IMG}" of="${PACK_DIR}/Image/MiniLoaderAll.bin" bs=1M skip=8 count=1
-          # rootfs (LBA 557056 = 272MB, 3143MB)
-          dd if="${IMG}" of="${PACK_DIR}/Image/rootfs.img" bs=1M skip=272 count=3143
-
-          # parameter.txt from Armbian GPT
-          python3 - <<'PY'
-          import struct
-          img = open("/tmp/update-pack/armbian.img", "rb")
-          img.seek(512)
-          hdr = img.read(512)
-          ent_lba = struct.unpack_from("<Q", hdr, 72)[0]
-          num_ent = struct.unpack_from("<I", hdr, 80)[0]
-          ent_sz = struct.unpack_from("<I", hdr, 84)[0]
-          img.seek(ent_lba * 512)
-          entries = img.read(num_ent * ent_sz)
-          lines = [
-              "FIRMWARE_VER: 1.0", "MACHINE_MODEL: RK3588", "MACHINE_ID: 007",
-              "MANUFACTURER: RK3588", "MAGIC: 0x5041524B", "ATAG: 0x00200800",
-              "MACHINE: 0xffffffff", "CHECK_MASK: 0x80", "PWR_HLD: 0,0,A,0,1", "TYPE: GPT",
-              "CMDLINE: mtdparts=rk29xxnand:0x00080000@0x00008000(bootfs),0x0061F800@0x00088000(rootfs)",
-          ]
-          for i in range(num_ent):
-              ent = entries[i*ent_sz:(i+1)*ent_sz]
-              if ent[0:16] == b"\x00"*16: continue
-              name = ent[0x38:0x38+72].decode("utf-16-le").rstrip("\x00")
-              guid = ent[0x10:0x20]
-              uuid_str = "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x" % (
-                  guid[3],guid[2],guid[1],guid[0],guid[5],guid[4],guid[7],guid[6],
-                  guid[8],guid[9],guid[10],guid[11],guid[12],guid[13],guid[14],guid[15])
-              if name == "rootfs": lines.append("uuid:rootfs=" + uuid_str)
-              elif name == "bootfs": lines.append("uuid:boot=" + uuid_str)
-          # parameter.txt goes in Image/ (afptool looks for Image/parameter.txt)
-          mv "${PACK_DIR}/parameter.txt" "${PACK_DIR}/Image/parameter.txt"
-
-          # package-file (vendor rk3588 format)
-          cat > "${PACK_DIR}/package-file" <<'PKG'
-# NAME		Relative path
-package-file	package-file
-bootloader	Image/MiniLoaderAll.bin
-parameter	Image/parameter.txt
-rootfs		Image/rootfs.img
-PKG
-
-          # Vendor pack tools (afptool + rkImageMaker) are VENDORED in
-          # tools/rockchip-pack/ — statically linked, no libcrypto needed.
-          # Do NOT git clone radxa/rockchip-pack-tools: Actions runners hit
-          # anonymous-git 403 (shared IP rate limit), and radxa's img_maker
-          # only supports rk29/30/31, not rk3588.
-          PACK_BIN="${GITHUB_WORKSPACE}/tools/rockchip-pack"
-          cp "${PACK_BIN}/afptool" "${PACK_BIN}/rkImageMaker" "${PACK_DIR}/"
-          chmod +x "${PACK_DIR}/afptool" "${PACK_DIR}/rkImageMaker"
-
-          # afptool packs old-format Image/update.img
-          echo "== afptool =="
-          if ! (cd "${PACK_DIR}" && ./afptool -pack ./ Image/update.img > /tmp/afptool.log 2>&1); then
-            echo "::error::afptool -pack failed; output tail:"
-            tail -15 /tmp/afptool.log | sed 's/^/    /'
-            exit 1
-          fi
-
-          # rkImageMaker converts to new-format update.img (RKDevTool-compatible)
-          echo "== rkImageMaker =="
-          if ! (cd "${PACK_DIR}" && ./rkImageMaker -RK3588 Image/MiniLoaderAll.bin Image/update.img update.img -os_type:androidos > /tmp/rkImageMaker.log 2>&1); then
-            echo "::error::rkImageMaker failed; output tail:"
-            tail -15 /tmp/rkImageMaker.log | sed 's/^/    /'
-            exit 1
-          fi
-
-          ls -lh "${PACK_DIR}/update.img"
-          cp "${PACK_DIR}/update.img" armbian-build/output/images/Armbian-update.img
-
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -309,14 +222,9 @@ PKG
             2. Flash Armbian `.img.xz` to SD (Rufus / dd)
             3. Boot — ROM skips eMMC (erased), loads mainline chain from SD
             See `docs/sd-boot-guide.md` for the full procedure.
-
-            **eMMC line flash**: `Armbian-update.img` is a Rockchip update.img
-            packable by RKDevTool / upgrade_tool. Flash to eMMC via
-            "Upgrade to eMMC" in RKDevTool, or `upgrade_tool uf Armbian-update.img`.
           files: |
             armbian-build/output/images/*.img.xz
             armbian-build/output/images/*.img.txt
-            armbian-build/output/images/Armbian-update.img
           fail_on_unmatched_files: true
           prerelease: false
           draft: false
