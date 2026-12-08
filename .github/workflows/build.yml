@@ -250,12 +250,20 @@ jobs:
           open("/tmp/update-pack/parameter.txt", "w").write("\n".join(lines) + "\n")
           PY
 
-          # package-file
-          printf '# NAME\t\tRelative path\npackage-file\tpackage-file\nbootloader\tImage/MiniLoaderAll.bin\nparameter\tparameter.txt\nrootfs\t\tImage/rootfs.img\n' > "${PACK_DIR}/package-file"
+          # package-file (afptool looks for 'parameter' not 'parameter.txt')
+          printf '# NAME\t\tRelative path\npackage-file\tpackage-file\nbootloader\tImage/MiniLoaderAll.bin\nparameter\tparameter\nrootfs\t\tImage/rootfs.img\n' > "${PACK_DIR}/package-file"
+          cp "${PACK_DIR}/parameter.txt" "${PACK_DIR}/parameter"
 
           # Download pack tools
           git clone --depth 1 https://github.com/radxa/rockchip-pack-tools.git /tmp/pack-tools
           chmod +x /tmp/pack-tools/afptool /tmp/pack-tools/img_maker
+
+          # img_maker needs libcrypto.so.1.0.0 (old OpenSSL); symlink from system lib
+          if [ ! -f /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 ]; then
+            ln -s /usr/lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 2>/dev/null || \
+            ln -s /lib/x86_64-linux-gnu/libcrypto.so.3 /usr/lib/x86_64-linux-gnu/libcrypto.so.1.0.0 2>/dev/null || \
+            true
+          fi
 
           # Pack
           cd "${PACK_DIR}"
