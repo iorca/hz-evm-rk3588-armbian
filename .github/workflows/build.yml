@@ -88,7 +88,7 @@ jobs:
           #   - `git clean -d -f` (without -x) skips ignored files.
           set -euo pipefail
           RKBIN_DIR="armbian-build/cache/sources/rkbin-tools"
-          DDR_BIN="rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin"
+          DDR_BIN="rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin"
 
           mkdir -p "${RKBIN_DIR}"
           git clone --depth 1 https://github.com/armbian/rkbin.git "${RKBIN_DIR}"
@@ -96,7 +96,7 @@ jobs:
           cp "ddr/${DDR_BIN}" "${RKBIN_DIR}/rk35/"
 
           # Keep it out of `git clean`'s way. .git/info/exclude is local-only.
-          echo "rk35/*lp4x2133*.bin" >> "${RKBIN_DIR}/.git/info/exclude"
+          echo "rk35/*lp4_2112*.bin" >> "${RKBIN_DIR}/.git/info/exclude"
 
           echo "--- injected DDR blob ---"
           ls -l "${RKBIN_DIR}/rk35/${DDR_BIN}"
@@ -114,11 +114,11 @@ jobs:
           set -euo pipefail
           cd ddr
           python3 ddrbin_tool.py rk3588 -g /tmp/verify_param.txt \
-            rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin
+            rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin
           echo "--- DDR blob parameters ---"
           grep -E "lp4_freq|lp4x_freq|lp5_freq|first_init_dram_type|channel mask" /tmp/verify_param.txt
-          grep -qx "lp4x_freq=2133" /tmp/verify_param.txt || {
-            echo "::error::lp4x_freq is not 2133"; exit 1; }
+          grep -qx "lp4_freq=2112" /tmp/verify_param.txt || {
+            echo "::error::lp4_freq is not 2112"; exit 1; }
           grep -qx "first_init_dram_type=8" /tmp/verify_param.txt || {
             echo "::error::first_init_dram_type is not 8 (LPDDR4X)"; exit 1; }
           echo "OK: LPDDR4X @ 2133MHz confirmed"
@@ -165,7 +165,7 @@ jobs:
           echo "--- bootenv (board-specific) ---"
           cat armbian-build/config/bootenv/hz-evm-rk3588.txt || true
           echo "--- DDR blob actually staged for u-boot ---"
-          DDR_BIN="rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin"
+          DDR_BIN="rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin"
           RKBIN_DIR="armbian-build/cache/sources/rkbin-tools"
           ls -l "${RKBIN_DIR}/rk35/${DDR_BIN}" || true
           # The board conf must point at exactly this blob

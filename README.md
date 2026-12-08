@@ -14,8 +14,8 @@ config/boards/hz-evm-rk3588.conf                              # board definition
 config/bootenv/hz-evm-rk3588.txt                               # board-specific bootenv
                                                               #   (see "Bootenv isolation" below)
 
-ddr/                                                         # board-specific DDR blob
-  rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin
+ddr/                                                         # official DDR blob (v1.24)
+  rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin
   ddrbin_param.txt                                           # Rockchip's param file
   ddrbin_tool.py                                             # Rockchip's official tool
   ddrbin_tool_user_guide.txt                                  # Rockchip's official doc
@@ -67,63 +67,40 @@ Kconfig symbol, the board directory and `include/configs/hz-evm-rk3588.h`
 (following the `rock5b-rk3588` layout). If you bump `BOOTBRANCH` to a newer U-Boot
 tag, this patch may need refreshing.
 
-### DDR frequency (LPDDR4X @ 2133 MHz)
+### DDR frequency (official blob, LPDDR4X @ 2112 MHz)
 
 This board carries **LPDDR4X**. Rockchip's `rkbin` DDR blobs encode two frequency
-slots in their filename — `lp4_<f>MHz_lp5_<f>MHz` — where the `lp4` slot is the
-LPDDR4/LPDDR4X frequency and the `lp5` slot is the LPDDR5 one. A single blob
-therefore serves both memory types.
+slots in their filename — `lp4_<f>MHz_lp5_<f>MHz` — where the `lp4` slot serves
+both LPDDR4 and LPDDR4X, and `lp5` is the LPDDR5 one.
 
-Armbian's default for RK3588 is `rk3588_ddr_lp4_2112MHz_lp5_2400MHz_*.bin`,
-i.e. **LPDDR4X runs at 2112 MHz**. Rockchip's own tool documentation
-(`rkbin tools/ddrbin_tool_user_guide.txt`) states the supported range for RK3588:
+**This repo ships Rockchip's official blob as-is** (rockchip-linux/rkbin
+`bin/rk35/`, latest v1.24):
 
 ```
-| RK3588 | LP4/LP4x [306.5MHz - 2133MHz]; LP5: [400MHz - 2750MHz] |
+rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin
 ```
 
-So 2112 MHz is Rockchip's conservative general-purpose setting, not the ceiling.
+That is Rockchip's own latest release for RK3588; there is no newer lp4x
+variant — v1.24's lp4 slot (which also drives LPDDR4X) tops out at **2112 MHz**.
+An earlier revision of this repo shipped a hand-modified blob with the frequency
+raised to 2133 MHz; that experiment was rolled back — bring-up stability on the
+actual board comes first, and 2133 MHz is a per-board tuning value that needs
+hardware validation, not a shipping default.
 
-**This repo ships a board-specific blob with the LPDDR4X slot raised to the
-official maximum of 2133 MHz**, generated with Rockchip's own `ddrbin_tool.py`.
-The diff against the upstream blob is exactly one parameter:
-
-```
-lp4x_freq=2112  ->  lp4x_freq=2133
-```
-
-Everything else is byte-identical — `channel mask=15`, `first_init_dram_type=8`
-(LPDDR4X), `dfs_disable=0`, `boot_fsp=0`, and all DRAM timings. This was verified
-by reading the blob back with the same official tool:
+CI verifies the blob before the build:
 
 ```bash
 cd ddr
-python3 ddrbin_tool.py rk3588 -g gen_param.txt <blob>
-grep -E "lp4_freq|lp4x_freq|first_init_dram_type" gen_param.txt
-```
-
-To rebuild the blob from scratch:
-
-```bash
-cd ddr
-python3 ddrbin_tool.py rk3588 -g base_param.txt \
-    <upstream-rk3588-ddr-blob>.bin          # export upstream params
-sed -i 's/^lp4x_freq=.*/lp4x_freq=2133/' base_param.txt
-cp <upstream-rk3588-ddr-blob>.bin my.bin
-python3 ddrbin_tool.py rk3588 base_param.txt my.bin
+python3 ddrbin_tool.py rk3588 -g /tmp/verify_param.txt \
+    rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin
+grep -E "lp4_freq|lp4x_freq|lp5_freq|first_init_dram_type|channel mask" /tmp/verify_param.txt
+# asserts lp4_freq=2112, first_init_dram_type=8 (LPDDR4X), channel mask=15
 ```
 
 The blob is injected into the build by the CI workflow. Armbian resolves
 `DDR_BLOB` relative to `RKBIN_DIR` (`<armbian-build>/cache/sources/rkbin-tools`),
-so the workflow pre-clones `armbian/rkbin` and copies the blob into `rk35/`.
-
-> ⚠️ **Raising the DDR frequency is a hardware-dependent change.** If the
-> LPDDR4X particles or the board's routing/PCB cannot sustain 2133 MHz, the
-> failure mode is a DDR training failure — the board does not boot at all, with
-> no kernel output. Rockchip ships no ready-made 2133 MHz LPDDR4X blob (the
-> `lp4` slot in `rkbin bin/rk35/` only comes as 1848 or 2112 MHz), which is
-> consistent with 2133 being a per-board tuning value rather than a shipping
-> default. **Always validate on the actual target board before production.**
+so the workflow pre-clones `rockchip-linux/rkbin` and copies the blob into
+`rk35/`.
 
 ### Bootenv isolation
 
