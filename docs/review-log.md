@@ -403,3 +403,15 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 | 完整启动 | systemd → graphical.target → login | 系统完全工作 |
 
 **结论**：重启后正常启动，mainline 链自洽，DDR v1.24@2112MHz 稳定。
+
+### 已知差异补充（2026-12-08）
+
+**OP-TEE**：vendor 系统有 `bl32-v1.19`（OP-TEE），mainline 不带——BL31 启动时
+`WARNING: No OPTEE provided by BL2`。预期行为：mainline U-Boot 不集成 OP-TEE。
+这块工业评估板不用安全存储/DRM，无影响。
+
+**watchdog**：`wdt { status = "okay"; }`（mainline 与 vendor 一致）。
+重启时 `watchdog: watchdog0: watchdog did not stop!`——RK3588 watchdog 是
+syscon 型，nowayout（启动后停不掉）。内核打印警告后继续 reboot 流程，
+**系统正常重启**（日志证明全程没被狗咬复位）。不影响启动，但 suspend/resume
+或长时间关机流程需处理。
