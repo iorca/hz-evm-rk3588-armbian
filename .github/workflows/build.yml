@@ -207,7 +207,7 @@ jobs:
       - name: Build update.img for eMMC line flash
         run: |
           set -euo pipefail
-          PACK_DIR="armbian-build/output/update-pack"
+          PACK_DIR="/tmp/update-pack"
           mkdir -p "${PACK_DIR}/Image"
 
           # Extract parts from the built .img.xz
@@ -223,7 +223,7 @@ jobs:
           # parameter.txt from Armbian GPT
           python3 - <<'PY'
           import struct
-          img = open("armbian-build/output/update-pack/armbian.img", "rb")
+          img = open("/tmp/update-pack/armbian.img", "rb")
           img.seek(512)
           hdr = img.read(512)
           ent_lba = struct.unpack_from("<Q", hdr, 72)[0]
@@ -247,7 +247,7 @@ jobs:
                   guid[8],guid[9],guid[10],guid[11],guid[12],guid[13],guid[14],guid[15])
               if name == "rootfs": lines.append("uuid:rootfs=" + uuid_str)
               elif name == "bootfs": lines.append("uuid:boot=" + uuid_str)
-          open("armbian-build/output/update-pack/parameter.txt", "w").write("\n".join(lines) + "\n")
+          open("/tmp/update-pack/parameter.txt", "w").write("\n".join(lines) + "\n")
           PY
 
           # package-file
