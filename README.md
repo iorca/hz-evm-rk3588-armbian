@@ -9,13 +9,14 @@ the image. It does **not** fork or vendor the whole Armbian tree.
 
 ## SD boot (alongside vendor eMMC system)
 
-Armbian's `.img` has GPT at LBA0, which the Rockchip ROM cannot parse as
-IDB — SD boot falls back to eMMC and loops. To boot Armbian from SD:
+Armbian's `.img` has GPT at LBA0, but the Rockchip ROM falls back to
+scanning 0x800000 for a FIT — SD boot works. The earlier boot loop was
+caused by the eMMC vendor SPL loading the mainline ATF (mismatched
+chain). To boot Armbian from SD:
 
-1. Flash vendor `MiniLoaderAll.bin` to SD LBA0 (vendor IDB + self-consistent chain)
-2. Flash Armbian `.img.xz` rootfs to SD (remaining sectors)
-3. Boot, interrupt U-Boot, TFTP-load `Image` + `rk3588-hz-evm-rk3588.dtb`
-4. `booti 0x40080000 - 0x48000000`
+1. Erase eMMC boot area (RKDevTool Garbage Write: start sector 0, count 8192)
+2. Flash Armbian `.img.xz` to SD (Rufus / dd)
+3. Boot — ROM skips eMMC (erased), loads mainline chain from SD
 
 Full procedure: `docs/sd-boot-guide.md`.
 

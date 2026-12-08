@@ -201,22 +201,6 @@ jobs:
           fi
           echo "found: $files"
 
-      # Vendor MiniLoaderAll.bin is the SD-boot IDB (vendor SPL+ATF+U-Boot
-      # chain, self-consistent, known to boot). Armbian's .img has GPT at
-      # LBA0, which the Rockchip ROM cannot parse as IDB - it falls back
-      # to eMMC, causing the boot loop. Users flash this vendor IDB to
-      # SD LBA0, then use U-Boot TFTP to load the mainline kernel.
-      # See docs/sd-boot-guide.md.
-      - name: Vendor bootloader for SD LBA0
-        run: |
-          VENDOR_URL="https://github.com/iorca/hz-evm-rk3588-vendor/releases/download/v1.1.0/MiniLoaderAll.bin"
-          if curl -sfL "${VENDOR_URL}" -o armbian-build/output/images/MiniLoaderAll.bin; then
-            echo "Vendor MiniLoaderAll.bin downloaded"
-            ls -lh armbian-build/output/images/MiniLoaderAll.bin
-          else
-            echo "::warning::Vendor MiniLoaderAll.bin not available; users must provide it manually"
-          fi
-
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -230,13 +214,13 @@ jobs:
             Flash the `.img.xz` to an SD card with balenaEtcher / `armbian-install`, or write it
             to eMMC via the vendor loader.
 
-            **SD boot from vendor system**: Armbian's `.img` has GPT at LBA0, which the
-            Rockchip ROM cannot parse as IDB. To boot Armbian from SD alongside the
-            vendor eMMC system:
-            1. Flash `MiniLoaderAll.bin` (vendor IDB) to SD LBA0
-            2. Flash Armbian `.img.xz` rootfs to SD (remaining sectors)
-            3. Boot, interrupt U-Boot, TFTP-load `Image` + `rk3588-hz-evm-rk3588.dtb`
-            4. `booti 0x40080000 - 0x48000000`
+            **SD boot from vendor system**: Armbian's `.img` has GPT at LBA0, but
+            the Rockchip ROM falls back to scanning 0x800000 for a FIT — SD boot
+            works. The earlier boot loop was caused by the eMMC vendor SPL
+            loading the mainline ATF (mismatched chain). To boot Armbian from SD:
+            1. Erase eMMC boot area (RKDevTool Garbage Write: start 0, count 8192)
+            2. Flash Armbian `.img.xz` to SD (Rufus / dd)
+            3. Boot — ROM skips eMMC (erased), loads mainline chain from SD
             See `docs/sd-boot-guide.md` for the full procedure.
           files: |
             armbian-build/output/images/*.img.xz
