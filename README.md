@@ -318,5 +318,8 @@ dtc** — `build.yml` runs the real compiler during the kernel build.
 - `combphy2_psu` is a **shared** PHY (PCIe2 x1 / USB3 `usb_host2_xhci` / SATA).
   It is `okay` in the kernel DTS (drives `pcie2x1l1`) but `disabled` in the U-Boot
   DTS, where none of its three consumers is enabled.
-- Mainline `current` (6.18) has **no** NPU / MPP / ISP / RGA. Those need a separate
-  vendor-kernel port; see the `BRANCH=vendor` note above.
+- Mainline `current` (6.18) has **no NPU driver** and no vendor MPP stack.
+  RGA, `rkisp1` (ISP) and `rkvdec`/hantro do exist upstream
+  (`drivers/media/platform/rockchip/Makefile`) and probe on this board;
+  camera/ISP device nodes are intentionally omitted from this DTS.
+  NPU still needs a vendor-kernel port; see the `BRANCH=vendor` note above.

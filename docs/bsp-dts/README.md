@@ -37,15 +37,19 @@ The `.dtb` binaries are deliberately not included.
 
 - **`es8388_sound` is `status = "okay"` in the BSP.** It was disabled in
   the mainline port because the codec does not answer on I2C - a
-  bring-up workaround, not a vendor decision. The BSP uses
-  `compatible = "rockchip,multicodecs-card"` (rockchip-private) with an
-  `hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>`; the mainline port
-  uses `simple-audio-card` with a board-defined `hp_det` pin group.
+  bring-up workaround, not a vendor decision. The BSP uses the private
+  `compatible = "rockchip,multicodecs-card"` with `hp-det-gpio` and ADC
+  polling inside the card node. Mainline has no driver for that binding,
+  so the port now uses `simple-audio-card` with
+  `simple-audio-card,hp-det-gpios = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>`
+  plus a separate `adc-keys` node for the play/pause button. The mainline
+  `es8328` driver also needs `AVDD/DVDD/HPVDD/PVDD-supply`, which the BSP
+  driver omitted; those are wired to `avcc_1v8_s0` / `vcc_3v3_s0`.
 - **`hdmiin-sound`** uses `compatible = "rockchip,hdmi"` (rockchip-private)
-  in the BSP; mainline uses `simple-audio-card` + `hdmi_receiver`.
-- **`hp-det-gpio` polarity**: BSP says `GPIO_ACTIVE_HIGH`, the mainline
-  port's `hp_det` pin group uses `&pcfg_pull_none` with no polarity
-  override on the connector node. Worth checking against the schematic
-  if the headphone jack matters.
+  in the BSP; the mainline node also carries that binding and stays
+  `disabled` until a mainline binding check is done.
+- **`hp-det-gpio` polarity**: BSP says `GPIO_ACTIVE_HIGH`; the mainline
+  sound node now states the same polarity explicitly via
+  `simple-audio-card,hp-det-gpios`.
 - **`version = "v1.0.0_20250515"`** and `compatible` includes
   `"rockchip,rk3588-evb7-lp4-v10"` - the board is derived from the EVB.

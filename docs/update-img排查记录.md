@@ -1,5 +1,10 @@
 # update.img 打包步骤排查记录（2026-12-08）
 
+> **状态更新（2026-12-09）**：eMMC update.img 路线已判定为死路，commit
+> `0ca1c88` 删除了该 CI 步骤及 `tools/rockchip-pack/`。本文仅作历史排查
+> 记录，不再描述当前构建流程。DDR blob 注入仍保留，但已改用带认证的
+> `actions/checkout` 拉 rkbin，不再用匿名 `git clone`。
+
 > 背景：`Build update.img for eMMC line flash`（build.yml step 11）连续三次失败
 > （runs #38/#39/#40），每次修完再挂。本记录按时间线还原真凶与修复。
 > 日志：`gh api repos/iorca/hz-evm-rk3588-armbian/actions/jobs/{id}/logs
@@ -60,6 +65,13 @@ curl: (22) The requested URL returned error: 403
 
 ## 当前状态
 
-`d7e33bc` 的 run 起在跑。预期链：`Scanning ...` → `Downloading libssl...` →
-`== afptool ==` → `== img_maker ==` → `update.img` ls 输出。若再挂，
-`::error::` 注解会直接点名失败命令与输出。
+该路线已废弃：`0ca1c88` 移除 `Build update.img for eMMC line flash` step、
+删除 `tools/rockchip-pack/`、release 不再附 `Armbian-update.img`；`b628c53`
+进一步清掉 release body 里的 eMMC loader 说法。本文件保留为历史记录。
+
+教训仍然有效：
+- **exit 127 = 动态库缺失/解析失败**，exit 1 = 脚本自身逻辑失败。
+- **pipefail + grep 空结果 = 静默死亡**：发现型管道必须 `|| true` 兜底。
+- **Actions runner 网络不可靠**（共享 IP 限流 403）：关键二进制 vendor 进仓库，
+  或用带 token 的 `actions/checkout`，别赌匿名 clone。
+- 排查顺序：先拉日志（gh CLI 可用），再修。

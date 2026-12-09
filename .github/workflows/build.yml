@@ -70,15 +70,24 @@ jobs:
           cp -r config armbian-build/
           cp -r patch armbian-build/
 
-      - name: Inject board-specific DDR blob (LPDDR4X @ 2133MHz)
+      - name: Checkout rkbin (authenticated, no anonymous git clone)
+        uses: actions/checkout@v4
+        with:
+          repository: armbian/rkbin
+          path: armbian-build/cache/sources/rkbin-tools
+          fetch-depth: 1
+
+      - name: Inject board-specific DDR blob (LPDDR4X @ 2112MHz)
         run: |
           # Armbian resolves DDR_BLOB relative to RKBIN_DIR
           # (=<armbian-build>/cache/sources/rkbin-tools), and rkbin is fetched
           # by the framework's rkbin-tools extension during compile.sh.
           #
-          # We pre-clone rkbin here and drop our board-specific DDR bin into
-          # rk35/. The subtlety is that the framework's fetch_from_repo()
-          # runs, on this directory:
+          # We pre-checkout rkbin above and drop our board-specific DDR bin
+          # into rk35/. actions/checkout (token auth) is used instead of an
+          # anonymous git clone: shared Actions IPs get HTTP 403 from
+          # anonymous clone (see docs/update-img排查记录.md). The subtlety is
+          # that the framework's fetch_from_repo() runs, on this directory:
           #     git fetch ... && git checkout -f FETCH_HEAD && git clean -q -d -f
           # An untracked file IS removed by that clean (verified against
           # armbian/rkbin: `git clean -n -d -f` lists it), and a file tracked
@@ -90,8 +99,6 @@ jobs:
           RKBIN_DIR="armbian-build/cache/sources/rkbin-tools"
           DDR_BIN="rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin"
 
-          mkdir -p "${RKBIN_DIR}"
-          git clone --depth 1 https://github.com/armbian/rkbin.git "${RKBIN_DIR}"
           mkdir -p "${RKBIN_DIR}/rk35"
           cp "ddr/${DDR_BIN}" "${RKBIN_DIR}/rk35/"
 
@@ -121,7 +128,7 @@ jobs:
             echo "::error::lp4_freq is not 2112"; exit 1; }
           grep -qx "first_init_dram_type=8" /tmp/verify_param.txt || {
             echo "::error::first_init_dram_type is not 8 (LPDDR4X)"; exit 1; }
-          echo "OK: LPDDR4X @ 2133MHz confirmed"
+          echo "OK: LPDDR4X @ 2112MHz confirmed"
 
       - name: Fetch prebuilt rootfs cache
         continue-on-error: true

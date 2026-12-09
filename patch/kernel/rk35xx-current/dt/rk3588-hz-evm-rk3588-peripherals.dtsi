@@ -19,35 +19,56 @@
 	 * the board wires BOTH HP-DET-GPIO (GPIO0_PD3) and
 	 * SARADC_VIN3_HP_HOOK (saradc channel 3). The BSP dts drives both.
 	 * No hp-con net exists on this board, so no hp-con-gpio.
-	 * Uses rockchip,multicodecs-card (like the BSP) since simple-audio-card
-	 * cannot express jack detection at all.
+	 *
+	 * Mainline uses simple-audio-card (which supports hp-det-gpios) plus a
+	 * separate adc-keys node for the SARADC play/pause button. The BSP-only
+	 * rockchip,multicodecs-card binding has no mainline driver.
 	 */
 	sound {
-		compatible = "rockchip,multicodecs-card";
+		compatible = "simple-audio-card";
 		status = "disabled";
-		rockchip,card-name = "rockchip-es8388";
-		rockchip,format = "i2s";
-		rockchip,mclk-fs = <256>;
-		rockchip,cpu = <&i2s0_8ch>;
-		rockchip,codec = <&es8388>;
-		rockchip,audio-routing =
-			"Headphone", "LOUT1",
-			"Headphone", "ROUT1",
+		simple-audio-card,name = "rockchip-es8388";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,hp-det-gpios = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>;
+		simple-audio-card,widgets =
+			"Headphone", "Headphones",
+			"Speaker", "Speaker",
+			"Microphone", "Main Mic",
+			"Microphone", "Headset Mic";
+		simple-audio-card,routing =
+			"Headphones", "LOUT1",
+			"Headphones", "ROUT1",
 			"Speaker", "LOUT2",
 			"Speaker", "ROUT2",
 			"LINPUT1", "Main Mic",
 			"LINPUT2", "Main Mic",
 			"RINPUT1", "Headset Mic",
 			"RINPUT2", "Headset Mic";
-		io-channels = <&saradc 3>;
-		io-channel-names = "adc-detect";
-		hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>;
-		/* BSP extras: ADC polling and the play/pause button. */
-		keyup-threshold-microvolt = <1800000>;
-		poll-interval = <100>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&hp_det>;
-		play-pause-key {
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s0_8ch>;
+		};
+
+		es8388_dai: simple-audio-card,codec {
+			sound-dai = <&es8388>;
+			system-clock-frequency = <12288000>;
+		};
+	};
+
+	/* SARADC play/pause button (SARADC_VIN3_HP_HOOK). The BSP folded this
+	 * into the sound card node; mainline uses the standard adc-keys binding.
+	 */
+	adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 3>;
+		io-channel-names = "buttons";
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+
+		button-play-pause {
 			label = "playpause";
 			linux,code = <KEY_PLAYPAUSE>;
 			press-threshold-microvolt = <2000>;
@@ -141,6 +162,14 @@
 		status = "disabled";
 		reg = <0x11>;
 		#sound-dai-cells = <0>;
+		/* Mainline es8328 requires all four supplies via
+		 * devm_regulator_bulk_get(); the vendor 6.1 driver omitted them.
+		 * Values follow upstream rk3588-evb1-v10 (1.8 V analog / 3.3 V IO).
+		 */
+		AVDD-supply = <&avcc_1v8_s0>;
+		DVDD-supply = <&avcc_1v8_s0>;
+		HPVDD-supply = <&vcc_3v3_s0>;
+		PVDD-supply = <&vcc_3v3_s0>;
 		clocks = <&cru I2S0_8CH_MCLKOUT>;
 		assigned-clocks = <&cru I2S0_8CH_MCLKOUT>;
 		assigned-clock-rates = <12288000>;

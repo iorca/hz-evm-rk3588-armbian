@@ -1,11 +1,13 @@
 # hz-evm-rk3588-armbian 审查与修复记录
 
-> **最终状态**：main @ `ae9b423`，全部 CI 绿，DTC 通过，产物 `armbian-17.1` 已发布。
+> **当前基线**：复审于 2026-12-09，起点 `b628c535`；两次 CI 全绿，DTC 通过，
+> DDR 官方 v1.24 @2112MHz 已在目标板重启实测稳定。本次复审修复见 §14。
+> §1–§13 是历史记录；其中 DDR 2133MHz 的结论已被回滚覆盖，勿再当作待办。
 > **BSP 原件已入库** `docs/bsp-dts/`（交叉验证用，不参与构建）。
-> 本文档记录九轮审查与修复的完整过程，供后续维护参考。
+> 本文档记录审查与修复过程，供后续维护参考。
 >
-> **最优先待办**：GPIO4_PA2 同脚两用（BSP=4G 复位 / mainline=PCIe PERST#），
-> 需底板原理图定夺。
+> GPIO4_PA2 同脚两用已由原理图核实（`PCIE_PWREN_H` 与 `4G_DISABLE_L` 是两个
+> 独立 net），mainline 写法正确；见 §11。
 
 ## 0. 基线
 
@@ -15,7 +17,7 @@
 | Armbian build | `04108a20e5de1c956425b3f5a2a7cba47ba829b8`（pinned） |
 | Linux kernel | `v6.18`（mainline current） |
 | U-Boot | `v2026.07`（tag `5b7003b7dd0ffb2d98f46edae3d818d9d1adc2bf`） |
-| DDR blob | `rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin` |
+| DDR blob | `rk3588_ddr_lp4_2112MHz_lp5_2400MHz_v1.24.bin`（官方原版，已回滚） |
 
 ---
 
@@ -224,10 +226,10 @@ README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
 
 **CI 日志关键证据**（比看绿灯更硬）：
 - `ROCKCHIP_TPL=.../rk3588_ddr_lp4_2112MHz_lp4x2133MHz_lp5_2400MHz_v1.20_20250926.bin`
-  → binman 实际输入就是 2133MHz blob
+  → 历史记录：当时 binman 输入是 2133MHz blob，现已回滚到官方 v1.24 @2112MHz
 - `DTC arch/arm64/boot/dts/rockchip/rk3588-hz-evm-rk3588.dtb` → 拆分后的内核 DTS 编译通过
 - `INSTALL .../dtbs/rockchip/rk3588-hz-evm-rk3588.dtb` [97K] → dtb 进入内核产物
-- `OK: LPDDR4X @ 2133MHz confirmed` → 参数断言在 CI 里跑过
+- `OK: LPDDR4X @ 2133MHz confirmed` → 历史文案；断言值一直是 `lp4_freq=2112`，文案已修正
 - `Armbian Bare DT auto-patch │ rk3588-hz-evm-rk3588-pmic.dtsi` → .dtsi 被复制
 
 **注意**：这环境访问 GitHub release 资产 CDN 会 TLS handshake timeout，
@@ -242,11 +244,11 @@ README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
 | ~~avdd_0v75_s0 电压~~ | **已解除**：BSP `rk3588-rk806-single.dtsi:363-372` 也是 837500，与 mainline 一致。README 的 "vendor BSP 值" 表述准确 | 已核对 BSP 原件 |
 | pcie3x4 启用 | BSP 同样 `status="disabled"` + GPIO4_PB6 ACTIVE_HIGH，与 mainline 逐字一致 | 需底板原理图 |
 | gmac1 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 PHY 无应答（-ENODEV, MDIO addr 3 missing）。**仅记录**：地址已与原理图 strap 核对一致（PHY1=3, YT8531H），不再作为待办反复提醒；后续测试若再现无应答再排查 bring-up 并重开 | 后续测试触发再查 |
-| es8388 / sound 启用 | **BSP 是 `status="okay"`**（用 rockchip,multicodecs-card），mainline 关闭是因为 codec I2C 读不到。**仅记录**：地址 0x11 已与原理图核对一致，不再作为待办反复提醒；后续测试若再现读不到再排查 bring-up 并重开 | 后续测试触发再查 |
+| es8388 / sound 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 codec I2C 读不到。已按主线重写为 `simple-audio-card` + `adc-keys`，并补齐 es8328 必需的 4 路 supply（见 §14）。**仅记录**：地址 0x11 已核对，后续测试若再现读不到再排查 bring-up 并重开 | 后续测试触发再查 |
 | pcf8563 RTC 启用 | **BSP 是 `status="okay"`**，mainline 关闭是因为 probe write error。**仅记录**：I2C6/地址 0x51 已核对一致，不再作为待办反复提醒；后续测试若再现 write error 再排查并重开 | 后续测试触发再查 |
-| 2133MHz DDR 实测 | 颗粒/PCB 能否扛住 | 需目标硬件 |
-| vcc_usbhub_rst 接线 | **新发现**：BSP 里 GPIO4_PA2 还是 4G 模块复位（`vcc_4g_rst`），mainline 里是 PCIe2.0 x1 PERST#（`pcie2_1_rst`）。同一根脚两种用途，**必须靠原理图定** | 需底板原理图 |
-| hp_det 极性 | **BSP `hp-det-gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>`**，mainline 的 `hp_det` pin 组无极性覆盖 | 需原理图确认耳机检测极性 |
+| ~~2133MHz DDR 实测~~ | **已解除**：按主人要求回滚到 Rockchip 官方 v1.24 @2112MHz，2026-12-08 重启日志确认四通道训练成功 | 已完成 |
+| ~~vcc_usbhub_rst 接线~~ | **已解除**：原理图核实 GPIO4_PA2 上的 `PCIE_PWREN_H` 与 `4G_DISABLE_L` 是两个独立 net；hub 复位是 GPIO3_PC5，与 BSP 一致 | 已核对网表 |
+| ~~hp_det 极性~~ | **已解除**：mainline sound 节点已改用 `simple-audio-card,hp-det-gpios = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>`，与 BSP 一致 | 已核对网表 |
 
 ---
 
@@ -262,12 +264,12 @@ README 现在明确写了 `lp4` slot 服务 LPDDR4/4X。
 | gmac1 | **okay** | disabled | BSP 启用；mainline 因实测 PHY 无应答关闭，有依据 |
 | es8388_sound | **okay**（rockchip,multicodecs-card） | disabled | BSP 启用；mainline 因 codec I2C 读不到关闭，bring-up 规避 |
 | pcf8563 | **okay** | disabled | BSP 启用；mainline 因 probe write error 关闭 |
-| hp-det-gpio | **GPIO_ACTIVE_HIGH** | 无极性覆盖 | **真差异**，需原理图 |
-| GPIO4_PA2 | mini-PCIe 使能 + **4G 复位**（`vcc_4g_rst`） | PCIe2.0 x1 PERST#（`pcie2_1_rst`） | **同一根脚两种用途**，必须靠原理图定 |
+| ~~hp-det-gpio~~ | **GPIO_ACTIVE_HIGH** | `simple-audio-card,hp-det-gpios` 同为 ACTIVE_HIGH | **已解除**：netlist 核对 + 主线绑定修正，见 §14 |
+| ~~GPIO4_PA2~~ | mini-PCIe 使能 + BSP 侧 4G 复位（`vcc_4g_rst`） | PCIe2.0 x1 PERST#（`pcie2_1_rst`） | **已解除**：原理图核实是两张独立 net，mainline 正确 |
 
 **BSP 的 es8388_sound 用 `rockchip,multicodecs-card` + `hp-det-gpio` +
-`io-channels = <&saradc 3>`（ADC 检测），mainline 用 `simple-audio-card` +
-`hp_det` pin 组。移植时改的绑定，不是遗漏。
+`io-channels = <&saradc 3>`（ADC 检测）。这是当时的历史对照；复审后 mainline
+已改用 `simple-audio-card` + `adc-keys`（vendor 绑定无主线驱动），见 §14。
 
 **BSP 的 `vcc_4g_rst` 与 `vcc_usbhub_rst` 同名节点名**（`vcc-usbhub-rst`）但
 label 不同，能编译。GPIO4_PA2 在 BSP 里同时是 mini-PCIe 使能和 4G 复位 ——
@@ -340,7 +342,7 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 | PHY 地址 | strap 电阻实测 PHY0=1 / PHY1=3，DTS 正确（芯片 YT8531H） |
 | pcf8563 | I2C6，固定 0x51，正确 |
 | hub 复位 | GPIO3_PC5（与 BSP 一致），RESET# 链核实 |
-| hp-det | 补全 multicodecs-card + GPIO + SARADC 双检测（原 simple-audio-card 无法表达） |
+| hp-det | GPIO + SARADC 双检测；当时写成 multicodecs-card，复审已改为 mainline `simple-audio-card` + `adc-keys`，见 §14 |
 | 4G 禁用 | 新增 vcc3v3_4g_disable（GPIO1_PB0） |
 
 ### 教训
@@ -356,7 +358,7 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 
 - gmac1 PHY 无应答（地址已对，bring-up 问题）
 - es8388 / pcf8563 I2C 失败（地址都对，硬件层）
-- DDR 2133MHz 实测
+- ~~DDR 2133MHz 实测~~（已回滚官方 v1.24 @2112MHz，2026-12-08 重启实测稳定）
 - hdmiin-sound 的 `rockchip,hdmi` binding 需 mainline 核实（节点已加，disabled）
 - can0/can1 上板但 mainline label 未验证（网表证实 CAN0/CAN1 都接了）
 
@@ -415,3 +417,26 @@ mainline 把它当 PCIe PERST# 用，**这是最需要原理图确认的一根�
 syscon 型，nowayout（启动后停不掉）。内核打印警告后继续 reboot 流程，
 **系统正常重启**（日志证明全程没被狗咬复位）。不影响启动，但 suspend/resume
 或长时间关机流程需处理。
+
+---
+
+## 14. 复审（2026-12-09，起点 `b628c535`）
+
+结论：**HEAD 能编译、能启动，无阻断性错误**。静态 lint 0 error / 0 warn；
+CI run `48102286602` / `48102347156` 全绿，日志实证两棵 DTB 过真实 dtc、
+HS400 patch 应用、DDR 参数断言执行。复审修掉以下问题：
+
+| # | 问题 | 证据 | 修复 |
+|---|---|---|---|
+| 1 | `sound` 用 `rockchip,multicodecs-card`，mainline v6.18 无此驱动 | GitHub 全树搜索 0 结果；`sound/soc/rockchip/Makefile` 无对应条目；上游 evb1 用 `simple-audio-card` | 改为 `simple-audio-card` + `simple-audio-card,hp-det-gpios`；SARADC 按键拆到标准 `adc-keys` 节点 |
+| 2 | `es8388` 缺 4 路 supply | `sound/soc/codecs/es8328.c` 用 `devm_regulator_bulk_get()` 强制取 `DVDD/AVDD/PVDD/HPVDD` | 补 `avcc_1v8_s0` / `vcc_3v3_s0`，对齐上游 evb1 |
+| 3 | CI 文案写 2133MHz，断言是 2112MHz | run `48102347156` 日志第 368 行打印 `OK: LPDDR4X @ 2133MHz confirmed` | 改 step 名和成功文案为 2112MHz |
+| 4 | `vcc3v3_4g_disable` 注释把低电平说成「使能模块」 | net 名 `4G_DISABLE_L`；mainline `fixed.c` 用 `GPIO_ACTIVE_LOW` + `GPIOD_OUT_HIGH` 驱动物理低电平 | 注释改为「拉低=禁用，启动时模块关闭」，并注明 `enable-active-low` 是 vendor 属性、主线忽略 |
+| 5 | README 声称 6.18 无 ISP / RGA | `drivers/media/platform/rockchip/Makefile` 含 `rga/`、`rkisp1/`、`rkvdec/`；硬件日志有 `rockchip-rga fdb80000.rga` | 改为「无 NPU / vendor MPP；RGA、rkisp1、rkvdec 存在」 |
+| 6 | CI 匿名 `git clone` 拉 rkbin | 本仓库 `docs/update-img排查记录.md` 已记录共享 Actions IP 匿名 clone 403 | 改用 `actions/checkout@v4` 带 token 认证 |
+| 7 | 文档漂移 / 死配置 | review-log 表头停在 `ae9b423`；bsp-dts README、evalboard findings、update-img 记录未同步；`.gitattributes` 残留已删目录 | 全部同步到当前状态，删除 `.gitattributes` |
+
+**遗留（未变）**：gmac1 PHY 无应答、es8388/pcf8563 I2C 失败（硬件 bring-up）；
+`hdmiin-sound` 的 `rockchip,hdmi` 仍是 vendor binding（节点 disabled）；
+can0/can1 上板但 mainline label 未验证。音频两项修完后，codec 一旦恢复应答
+即可按主线绑定 probe；仍 disabled 是因为硬件 I2C 问题未解决。

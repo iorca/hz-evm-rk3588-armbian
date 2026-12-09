@@ -84,7 +84,11 @@
 	};
 
 	/* 4G module disable (net 4G_DISABLE_L, schematic-verified 2026-12-07).
-	 * Active-low: the module is enabled by pulling this low.
+	 * The net is active-low: pulling the line low asserts the disable signal
+	 * and powers the module down. With regulator-boot-on + GPIO_ACTIVE_LOW,
+	 * mainline reg-fixed drives the physical line low at boot, so the 4G
+	 * module starts disabled. enable-active-low is a vendor property that
+	 * mainline fixed.c ignores; polarity here comes from GPIO_ACTIVE_LOW.
 	 */
 	vcc3v3_4g_disable: vcc3v3-4g-disable {
 		compatible = "regulator-fixed";
