@@ -440,3 +440,39 @@ HS400 patch 应用、DDR 参数断言执行。复审修掉以下问题：
 `hdmiin-sound` 的 `rockchip,hdmi` 仍是 vendor binding（节点 disabled）；
 can0/can1 上板但 mainline label 未验证。音频两项修完后，codec 一旦恢复应答
 即可按主线绑定 probe；仍 disabled 是因为硬件 I2C 问题未解决。
+
+---
+
+## 15. PHY 自动识别补全（2026-12-09）
+
+走线固定，所以 `phy-mode = "rgmii-rxid"` + `tx_delay = <0x43>` 写死在 DTS，
+不随 PHY 型号变化。要补的是「同一 MDIO 地址换 pin-to-pin PHY 时按芯片自动选驱动」。
+
+机制证据（Linux v6.18）：
+
+- `drivers/net/mdio/of_mdio.c:84-87`：compatible 从不匹配 PHY 驱动；
+  `:115` 的 `of_mdiobus_child_is_phy()` 只认 `ethernet-phy-ieee802.3-c22/c45`。
+- `drivers/net/mdio/fwnode_mdio.c:136-138`：非 C45 且未写 `ethernet-phy-idX.X`
+  时走 `get_phy_device()`，由 `get_phy_c22_id()` 读 MDIO 寄存器 2/3 得到 `phy_id`。
+- `drivers/net/phy/phy_device.c:589 phy_bus_match()` → `:565
+  genphy_match_phy_device()`：`phy_id & phy_id_mask` 匹配驱动；`phy_attach_direct()`
+  `:1653-1655` 未命中才回退 `genphy_driver`。
+- `drivers/net/phy/motorcomm.c:17-18`：`PHY_ID_YT8531=0x4f51e91b`、
+  `PHY_ID_YT8531S=0x4f51e91a`；`:882` 的 `ytphy_rgmii_clk_delay_config()` 按
+  `phydev->interface` 写 PHY 侧 RX/TX delay，默认 1950 ps。**Generic PHY 不做这件事。**
+
+改动：
+
+- `config/boards/hz-evm-rk3588.conf` 新增
+  `custom_kernel_config__hz_evm_phy_autodetect()`，用 `kernel_config_set_y`
+  打开 `CONFIG_REALTEK_PHY` 和 `CONFIG_MOTORCOMM_PHY`。原配置只有
+  `CONFIG_DWMAC_MOTORCOMM`（MAC 驱动）和 `CONFIG_REALTEK_PHY_HWMON`，
+  缺 PHY 驱动本身，因此 YT8531H 只能落到 Generic PHY。
+- DTS 保持 `ethernet-phy-ieee802.3-c22` + `reg`，不写 `ethernet-phy-idX.X`
+  （写了会用 DT 的 ID 建设备、跳过读芯片，见 `fwnode_mdio.c:137`）。
+- 新增 `tools/phy-detect.sh`，从 `/sys/bus/mdio_bus/devices/*/phy_id` 打印
+  实际 silicon ID 和绑定驱动，便于验收。
+
+验收标准：CI 日志出现 `CC drivers/net/phy/motorcomm.o` 且 DTB 编译通过；
+板上 `tools/phy-detect.sh` 应显示 `0x4f51e91b / YT8531`，`ethtool -i eth0`
+不再显示 `Generic PHY`。gmac1 的 `-ENODEV` 属于硬件不应答，自动识别不覆盖。

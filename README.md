@@ -262,6 +262,32 @@ refresh it from upstream if needed.
 No `dtc` is needed. This is a static checker, **not a replacement for
 dtc** — `build.yml` runs the real compiler during the kernel build.
 
+## PHY auto-detection (fixed board routing)
+
+Both GbE PHYs sit at fixed MDIO addresses (`rgmii_phy0@1`, `rgmii_phy1@3`)
+and the RGMII delays are fixed by the PCB: `phy-mode = "rgmii-rxid"` plus
+`tx_delay = <0x43>` on each GMAC. Those values stay in the DTS and do **not**
+change with the PHY part number.
+
+The part number is **not** taken from the DT compatible.
+`ethernet-phy-ieee802.3-c22` only tells the MDIO core that this is a Clause 22
+PHY at `reg`. phylib reads PHYID1/PHYID2 (MDIO registers 2 and 3) and matches
+`phy_id & phy_id_mask` against registered `phy_driver`s. The board conf forces
+both `CONFIG_REALTEK_PHY` and `CONFIG_MOTORCOMM_PHY` to `y` via the
+`custom_kernel_config__hz_evm_phy_autodetect` hook, so an RTL8211F or a
+pin-compatible YT8531H binds the correct driver with no DT change. If no
+vendor driver matches, phylib falls back to `Generic PHY` and chip-specific
+RGMII delay tuning is skipped.
+
+Check what was actually detected on a booted board:
+
+```bash
+./tools/phy-detect.sh
+```
+
+`Generic PHY` in `ethtool -i eth0` means the silicon ID did not match a
+compiled-in vendor driver, not that the DT compatible is wrong.
+
 ## Notes / status
 
 - Only `BRANCH=current` (mainline 6.18) is supported. `BRANCH=vendor` deliberately
